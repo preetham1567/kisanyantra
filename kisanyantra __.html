@@ -1,0 +1,3630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KisanYantra – Farm Machinery On Demand</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+
+<!-- ═══════════════════════════════════════
+     FIREBASE SDK  (v9 compat mode)
+     Replace firebaseConfig below with YOUR
+     project keys from Firebase Console
+════════════════════════════════════════ -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
+<script>
+// ╔══════════════════════════════════════════╗
+// ║  🔥 PASTE YOUR FIREBASE CONFIG HERE      ║
+// ║  Firebase Console → Project Settings     ║
+// ║  → Your apps → SDK setup & configuration ║
+// ╚══════════════════════════════════════════╝
+const firebaseConfig = {
+  apiKey:            "YOUR_API_KEY",
+  authDomain:        "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId:         "YOUR_PROJECT_ID",
+  storageBucket:     "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId:             "YOUR_APP_ID"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+
+// Service references (used throughout the app)
+const auth      = firebase.auth();
+const db        = firebase.firestore();
+const storage   = firebase.storage();
+
+// ── Firestore collection references ──────────
+const usersCol    = db.collection('users');
+const machinesCol = db.collection('machines');
+const bookingsCol = db.collection('bookings');
+
+console.log('✅ Firebase connected to project:', firebaseConfig.projectId);
+</script>
+<style>
+  :root {
+    --green: #1a7a3c;
+    --green-light: #25a352;
+    --green-pale: #e8f5ee;
+    --amber: #f5a623;
+    --amber-light: #ffd26a;
+    --earth: #7a4e2d;
+    --sky: #2b7fba;
+    --red: #d94040;
+    --bg: #f7f3ed;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #ddd5c8;
+    --radius: 18px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.10);
+    --shadow-sm: 0 2px 10px rgba(0,0,0,0.07);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Baloo 2', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 16px;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* ─── LANDING ─── */
+  #screen-landing {
+    background: linear-gradient(160deg, #1a4a28 0%, #25a352 50%, #f5a623 100%);
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  #screen-landing::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .land-logo {
+    font-size: 3.2rem;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.3));
+  }
+  .land-title {
+    font-size: 2.6rem;
+    font-weight: 800;
+    color: #fff;
+    text-align: center;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    line-height: 1.1;
+  }
+  .land-subtitle {
+    font-size: 1.1rem;
+    color: rgba(255,255,255,0.88);
+    text-align: center;
+    margin: 12px 0 36px;
+    font-weight: 500;
+  }
+  .land-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .land-card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(12px);
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 20px;
+    padding: 24px 28px;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    text-align: left;
+  }
+  .land-card:hover, .land-card:active {
+    background: rgba(255,255,255,0.28);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+  }
+  .land-card-icon { font-size: 2.4rem; }
+  .land-card-text h3 { color: #fff; font-size: 1.3rem; font-weight: 700; }
+  .land-card-text p { color: rgba(255,255,255,0.8); font-size: 0.9rem; margin-top: 2px; }
+  .land-lang {
+    margin-top: 28px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .lang-btn {
+    background: rgba(255,255,255,0.2);
+    border: 1.5px solid rgba(255,255,255,0.4);
+    color: #fff;
+    border-radius: 30px;
+    padding: 7px 18px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .lang-btn.active, .lang-btn:hover {
+    background: #fff;
+    color: var(--green);
+  }
+
+  /* ─── SHARED HEADER ─── */
+  .app-header {
+    background: var(--green);
+    color: #fff;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+  .app-header .back-btn {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #fff;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+  .app-header .back-btn:hover { background: rgba(255,255,255,0.35); }
+  .app-header h2 { font-size: 1.2rem; font-weight: 700; flex: 1; }
+  .app-header .header-right { display: flex; gap: 8px; }
+  .header-icon-btn {
+    background: rgba(255,255,255,0.18);
+    border: none;
+    color: #fff;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+  .header-icon-btn:hover { background: rgba(255,255,255,0.3); }
+
+  /* ─── SCROLLABLE BODY ─── */
+  .screen-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 16px 90px;
+  }
+
+  /* ─── BOTTOM NAV ─── */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0; right: 0;
+    background: #fff;
+    border-top: 2px solid var(--border);
+    display: flex;
+    z-index: 99;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 4px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: none;
+    font-family: inherit;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    gap: 3px;
+  }
+  .nav-item .nav-icon { font-size: 1.55rem; }
+  .nav-item.active { color: var(--green); }
+  .nav-item.active .nav-icon { filter: none; }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 14px;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+  }
+  .card-body { padding: 16px; }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Baloo 2', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 13px 22px;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--green);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(26,122,60,0.35);
+  }
+  .btn-primary:hover, .btn-primary:active { background: var(--green-light); transform: translateY(-1px); }
+  .btn-amber {
+    background: var(--amber);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(245,166,35,0.35);
+  }
+  .btn-amber:hover { background: #e09210; }
+  .btn-outline {
+    background: transparent;
+    color: var(--green);
+    border: 2px solid var(--green);
+  }
+  .btn-outline:hover { background: var(--green-pale); }
+  .btn-danger {
+    background: var(--red);
+    color: #fff;
+  }
+  .btn-sky {
+    background: var(--sky);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(43,127,186,0.3);
+  }
+  .btn-full { width: 100%; }
+  .btn-lg { font-size: 1.15rem; padding: 16px 24px; border-radius: 16px; }
+  .btn-sm { font-size: 0.85rem; padding: 8px 14px; border-radius: 10px; }
+
+  /* ─── FORM ─── */
+  .form-group { margin-bottom: 18px; }
+  .form-label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .form-control {
+    width: 100%;
+    padding: 13px 16px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1rem;
+    background: #fff;
+    color: var(--text);
+    transition: border-color 0.2s;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(26,122,60,0.12); }
+  select.form-control { cursor: pointer; }
+
+  /* ─── BADGES ─── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .badge-green { background: var(--green-pale); color: var(--green); }
+  .badge-amber { background: #fff8e8; color: #b37300; }
+  .badge-red { background: #fde8e8; color: var(--red); }
+  .badge-sky { background: #e8f3fc; color: var(--sky); }
+
+  /* ─── MACHINE CARD ─── */
+  .machine-card {
+    background: #fff;
+    border-radius: var(--radius);
+    border: 2px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .machine-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--green); }
+  .machine-card-header {
+    background: linear-gradient(135deg, var(--green) 0%, #1e9c4a 100%);
+    padding: 18px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .machine-icon-big {
+    width: 64px;
+    height: 64px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.2rem;
+    flex-shrink: 0;
+  }
+  .machine-card-title { color: #fff; font-size: 1.2rem; font-weight: 700; }
+  .machine-card-type { color: rgba(255,255,255,0.8); font-size: 0.85rem; margin-top: 2px; }
+  .machine-card-body { padding: 14px 16px; }
+  .machine-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .machine-info-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .machine-info-row strong { color: var(--text); }
+  .machine-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .machine-actions .btn { flex: 1; }
+
+  /* ─── STARS ─── */
+  .stars { color: var(--amber); font-size: 1rem; letter-spacing: 1px; }
+
+  /* ─── SECTION HEADER ─── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    margin-top: 6px;
+  }
+  .section-title { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+  .section-link { font-size: 0.85rem; color: var(--green); font-weight: 600; cursor: pointer; }
+
+  /* ─── SEARCH BAR ─── */
+  .search-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    align-items: center;
+  }
+  .search-input-wrap {
+    flex: 1;
+    position: relative;
+  }
+  .search-input-wrap .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.1rem;
+    color: var(--muted);
+  }
+  .search-input {
+    width: 100%;
+    padding: 13px 16px 13px 42px;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.95rem;
+    background: #fff;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--green); }
+
+  /* ─── FILTER CHIPS ─── */
+  .filter-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 16px;
+    scrollbar-width: none;
+  }
+  .filter-chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    padding: 7px 16px;
+    border-radius: 30px;
+    border: 2px solid var(--border);
+    background: #fff;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .chip.active, .chip:hover { background: var(--green); color: #fff; border-color: var(--green); }
+
+  /* ─── MAP PLACEHOLDER ─── */
+  .map-view {
+    background: linear-gradient(135deg, #d4eabd, #b8d88a);
+    border-radius: 16px;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid var(--border);
+  }
+  .map-view::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 32px),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 32px);
+  }
+  .map-pin {
+    position: absolute;
+    font-size: 1.6rem;
+    cursor: pointer;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    transition: transform 0.2s;
+  }
+  .map-pin:hover { transform: scale(1.3) translateY(-4px); }
+  .map-label { font-size: 1rem; font-weight: 700; color: var(--green); z-index: 1; }
+  .map-sublabel { font-size: 0.8rem; color: var(--muted); z-index: 1; }
+
+  /* ─── STAT BOXES ─── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-box {
+    background: #fff;
+    border-radius: 16px;
+    padding: 16px;
+    text-align: center;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .stat-number { font-size: 2rem; font-weight: 800; color: var(--green); line-height: 1; }
+  .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-top: 4px; }
+
+  /* ─── BOOKING CARD ─── */
+  .booking-item {
+    background: #fff;
+    border-radius: 16px;
+    border: 2px solid var(--border);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .booking-icon { font-size: 2rem; width: 48px; text-align: center; }
+  .booking-info { flex: 1; }
+  .booking-title { font-weight: 700; font-size: 0.95rem; }
+  .booking-sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+  .booking-status { }
+
+  /* ─── PROFILE ─── */
+  .profile-hero {
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-light) 100%);
+    padding: 28px 20px 24px;
+    text-align: center;
+    color: #fff;
+  }
+  .avatar-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+    margin: 0 auto 12px;
+    border: 3px solid rgba(255,255,255,0.5);
+  }
+  .profile-name { font-size: 1.4rem; font-weight: 800; }
+  .profile-role { font-size: 0.9rem; opacity: 0.85; margin-top: 3px; }
+
+  /* ─── REVIEW ITEM ─── */
+  .review-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .review-item:last-child { border-bottom: none; }
+  .review-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .review-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--green-pale);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+  }
+  .review-name { font-weight: 700; font-size: 0.9rem; }
+  .review-date { font-size: 0.78rem; color: var(--muted); }
+  .review-text { font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1a1a1a;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 30px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+    white-space: nowrap;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 200;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-sheet {
+    background: #fff;
+    border-radius: 24px 24px 0 0;
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px 20px 40px;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-handle {
+    width: 40px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+  .modal-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 18px; text-align: center; }
+
+  /* ─── ADMIN ─── */
+  .admin-header {
+    background: linear-gradient(135deg, #1a2a3a 0%, #2b4a6a 100%);
+    padding: 20px 18px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .admin-stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .admin-stat {
+    background: #fff;
+    border-radius: 14px;
+    padding: 16px;
+    border: 2px solid var(--border);
+    text-align: center;
+  }
+  .admin-stat-num { font-size: 1.8rem; font-weight: 800; }
+  .admin-stat-lbl { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .admin-user-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-user-row:last-child { border-bottom: none; }
+  .admin-user-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--green-pale);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+  }
+  .admin-user-info { flex: 1; }
+  .admin-user-name { font-weight: 700; font-size: 0.95rem; }
+  .admin-user-meta { font-size: 0.8rem; color: var(--muted); }
+
+  /* ─── OWNER MACHINE MGMT ─── */
+  .owner-machine-item {
+    background: #fff;
+    border-radius: 16px;
+    border: 2px solid var(--border);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .owner-machine-icon {
+    width: 52px;
+    height: 52px;
+    background: var(--green-pale);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+  }
+
+  /* ─── TOGGLE ─── */
+  .toggle-switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .toggle-switch input { display: none; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 30px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    top: 3px;
+    left: 3px;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+  .toggle-switch input:checked + .toggle-slider { background: var(--green); }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(24px); }
+
+  /* ─── WELCOME BANNER ─── */
+  .welcome-banner {
+    background: linear-gradient(135deg, var(--green) 0%, #1e9c4a 100%);
+    border-radius: var(--radius);
+    padding: 18px 18px;
+    color: #fff;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(26,122,60,0.3);
+  }
+  .welcome-text h3 { font-size: 1.1rem; font-weight: 700; }
+  .welcome-text p { font-size: 0.83rem; opacity: 0.85; margin-top: 3px; }
+  .welcome-emoji { font-size: 3rem; }
+
+  /* ─── DIVIDER ─── */
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* ─── PHONE INPUT ─── */
+  .phone-input-wrap { display: flex; gap: 8px; }
+  .phone-prefix {
+    width: 70px;
+    padding: 13px 10px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1rem;
+    background: #f0f0f0;
+    color: var(--muted);
+    flex-shrink: 0;
+    text-align: center;
+    font-weight: 700;
+  }
+  .otp-inputs { display: flex; gap: 10px; justify-content: center; margin: 16px 0; }
+  .otp-digit {
+    width: 50px;
+    height: 56px;
+    border: 2.5px solid var(--border);
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    font-family: 'Baloo 2', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .otp-digit:focus { border-color: var(--green); }
+
+  /* ─── STEP INDICATOR ─── */
+  .steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .step-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--border);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    transition: all 0.3s;
+  }
+  .step-dot.active { background: var(--green); color: #fff; transform: scale(1.15); }
+  .step-dot.done { background: var(--green-pale); color: var(--green); }
+  .step-line { width: 28px; height: 3px; background: var(--border); border-radius: 2px; }
+  .step-line.done { background: var(--green); }
+
+  /* ─── NOTIFICATION DOT ─── */
+  .notif-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    border: 1.5px solid #fff;
+  }
+  .relative { position: relative; }
+
+  /* ─── EMERGENCY BTN ─── */
+  .emergency-btn {
+    background: linear-gradient(135deg, var(--red), #b02020);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    padding: 14px 20px;
+    width: 100%;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 4px 16px rgba(217,64,64,0.4);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 4px 16px rgba(217,64,64,0.4); }
+    50% { box-shadow: 0 4px 28px rgba(217,64,64,0.65); }
+  }
+
+  /* ─── LOCATION STRIP ─── */
+  .location-strip {
+    background: #fff;
+    border-radius: 14px;
+    border: 2px solid var(--border);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .location-strip:hover { border-color: var(--green); }
+  .location-strip .loc-icon { font-size: 1.4rem; color: var(--red); }
+  .location-strip .loc-text { flex: 1; }
+  .location-strip .loc-name { font-weight: 700; font-size: 0.95rem; }
+  .location-strip .loc-sub { font-size: 0.78rem; color: var(--muted); }
+  .location-strip .loc-change { font-size: 0.82rem; color: var(--green); font-weight: 700; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (min-width: 480px) {
+    .screen-body { padding: 24px 24px 100px; }
+    .land-title { font-size: 3rem; }
+  }
+  @media (min-width: 768px) {
+    body { max-width: 500px; margin: 0 auto; }
+    #screen-landing { min-height: 100vh; }
+    .bottom-nav { max-width: 500px; left: 50%; transform: translateX(-50%); }
+    .toast { bottom: 100px; }
+  }
+
+  /* ══════════════════════════════════
+     AI FEATURES STYLES
+  ══════════════════════════════════ */
+
+  /* ─── VOICE SEARCH ─── */
+  .voice-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: var(--green);
+    color: #fff;
+    font-size: 1.3rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 12px rgba(26,122,60,0.4);
+    transition: all 0.2s;
+    position: relative;
+  }
+  .voice-btn.listening {
+    background: var(--red);
+    animation: voicePulse 1s infinite;
+    box-shadow: 0 0 0 0 rgba(217,64,64,0.6);
+  }
+  @keyframes voicePulse {
+    0%   { box-shadow: 0 0 0 0 rgba(217,64,64,0.6); }
+    70%  { box-shadow: 0 0 0 14px rgba(217,64,64,0); }
+    100% { box-shadow: 0 0 0 0 rgba(217,64,64,0); }
+  }
+  .voice-ripple {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid var(--red);
+    opacity: 0;
+    animation: rippleOut 1s infinite;
+  }
+  @keyframes rippleOut {
+    0%   { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(1.7); opacity: 0; }
+  }
+  .voice-transcript {
+    background: rgba(26,122,60,0.08);
+    border: 2px dashed var(--green);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    color: var(--green);
+    font-weight: 600;
+    min-height: 42px;
+    display: none;
+    margin-top: 8px;
+    font-style: italic;
+    text-align: center;
+  }
+  .voice-transcript.show { display: block; }
+
+  /* ─── WEATHER WIDGET ─── */
+  .weather-widget {
+    background: linear-gradient(135deg, #1a6fa8 0%, #2196c8 60%, #4db6e8 100%);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    color: #fff;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 18px rgba(26,111,168,0.3);
+    position: relative;
+    overflow: hidden;
+  }
+  .weather-widget::before {
+    content: '';
+    position: absolute;
+    top: -20px; right: -20px;
+    width: 100px; height: 100px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 50%;
+  }
+  .weather-widget::after {
+    content: '';
+    position: absolute;
+    bottom: -30px; left: 20px;
+    width: 140px; height: 80px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50%;
+  }
+  .weather-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .weather-temp { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+  .weather-desc { font-size: 0.85rem; opacity: 0.9; margin-top: 3px; }
+  .weather-icon-big { font-size: 3rem; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.2)); }
+  .weather-forecast {
+    display: flex;
+    gap: 0;
+    border-top: 1px solid rgba(255,255,255,0.2);
+    padding-top: 10px;
+    margin-top: 2px;
+  }
+  .forecast-day {
+    flex: 1;
+    text-align: center;
+    font-size: 0.75rem;
+    padding: 0 4px;
+    border-right: 1px solid rgba(255,255,255,0.15);
+  }
+  .forecast-day:last-child { border-right: none; }
+  .forecast-day .f-day { opacity: 0.75; font-weight: 600; margin-bottom: 4px; }
+  .forecast-day .f-icon { font-size: 1.2rem; margin-bottom: 2px; }
+  .forecast-day .f-temp { font-weight: 800; font-size: 0.85rem; }
+  .weather-alert {
+    background: rgba(245,166,35,0.25);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  /* ─── CROP ADVISOR ─── */
+  .crop-advisor-btn {
+    background: linear-gradient(135deg, #5a3e1b, #a0671a);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    color: #fff;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    border: none;
+    width: 100%;
+    font-family: 'Baloo 2', sans-serif;
+    box-shadow: 0 4px 16px rgba(90,62,27,0.3);
+    transition: all 0.2s;
+    text-align: left;
+  }
+  .crop-advisor-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(90,62,27,0.4); }
+  .crop-advisor-icon { font-size: 2.4rem; flex-shrink: 0; }
+  .crop-advisor-text h4 { font-size: 1rem; font-weight: 800; }
+  .crop-advisor-text p { font-size: 0.8rem; opacity: 0.85; margin-top: 2px; }
+  .crop-stage-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .crop-stage-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px 12px;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .crop-stage-card:hover, .crop-stage-card.selected {
+    border-color: var(--amber);
+    background: #fff8e8;
+    transform: scale(1.02);
+  }
+  .crop-stage-card .cs-icon { font-size: 2rem; margin-bottom: 6px; }
+  .crop-stage-card .cs-name { font-weight: 700; font-size: 0.88rem; }
+  .crop-stage-card .cs-desc { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .ai-recommendation {
+    background: linear-gradient(135deg, var(--green-pale), #d0f0dc);
+    border: 2px solid var(--green);
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 14px;
+    display: none;
+  }
+  .ai-recommendation.show { display: block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .ai-rec-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .ai-rec-header .ai-badge {
+    background: var(--green);
+    color: #fff;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .rec-machine-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(26,122,60,0.15);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .rec-machine-row:last-child { border-bottom: none; }
+  .rec-machine-row:hover { background: rgba(26,122,60,0.05); border-radius: 8px; padding-left: 6px; }
+  .rec-icon { font-size: 1.6rem; width: 36px; text-align: center; }
+  .rec-info { flex: 1; }
+  .rec-name { font-weight: 700; font-size: 0.9rem; }
+  .rec-why { font-size: 0.78rem; color: var(--green); font-weight: 600; }
+
+  /* ─── SMART PRICING ─── */
+  .pricing-alert-strip {
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 2px solid;
+  }
+  .pricing-alert-strip.good {
+    background: #edf9f1;
+    border-color: var(--green);
+  }
+  .pricing-alert-strip.warn {
+    background: #fff8e8;
+    border-color: var(--amber);
+  }
+  .pricing-alert-strip.peak {
+    background: #fdeaea;
+    border-color: var(--red);
+  }
+  .pricing-alert-icon { font-size: 1.6rem; flex-shrink: 0; }
+  .pricing-alert-text { flex: 1; }
+  .pricing-alert-title { font-weight: 700; font-size: 0.9rem; }
+  .pricing-alert-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .price-trend-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .price-trend-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.8s ease;
+  }
+
+  /* ─── AI CHATBOT ─── */
+  .chatbot-fab {
+    position: fixed;
+    bottom: 88px;
+    right: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a7a3c, #25a352);
+    color: #fff;
+    font-size: 1.5rem;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(26,122,60,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 98;
+    transition: all 0.25s;
+  }
+  .chatbot-fab:hover { transform: scale(1.1); }
+  .chatbot-fab .fab-badge {
+    position: absolute;
+    top: -2px; right: -2px;
+    width: 18px; height: 18px;
+    background: var(--red);
+    border-radius: 50%;
+    font-size: 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    font-weight: 800;
+  }
+  @media (min-width: 768px) {
+    .chatbot-fab { right: calc(50% - 234px); }
+  }
+  .chat-window {
+    display: flex;
+    flex-direction: column;
+    height: 480px;
+    max-height: 70vh;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scroll-behavior: smooth;
+  }
+  .chat-bubble {
+    max-width: 82%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    animation: bubbleIn 0.25s ease;
+  }
+  @keyframes bubbleIn { from { opacity:0; transform:scale(0.95) translateY(5px); } to { opacity:1; transform:scale(1) translateY(0); } }
+  .chat-bubble.bot {
+    background: var(--green-pale);
+    border-bottom-left-radius: 4px;
+    align-self: flex-start;
+    border: 1.5px solid rgba(26,122,60,0.15);
+  }
+  .chat-bubble.user {
+    background: var(--green);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+    align-self: flex-end;
+  }
+  .chat-bubble.bot .bot-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--green);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .chat-quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .quick-reply-btn {
+    background: #fff;
+    border: 1.5px solid var(--green);
+    color: var(--green);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-family: 'Baloo 2', sans-serif;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .quick-reply-btn:hover { background: var(--green); color: #fff; }
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    margin-top: 6px;
+  }
+  .chat-input {
+    flex: 1;
+    padding: 11px 14px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .chat-input:focus { border-color: var(--green); }
+  .chat-send-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    font-size: 1.1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+  .chat-send-btn:hover { background: var(--green-light); }
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--green-pale);
+    border-radius: 16px;
+    border-bottom-left-radius: 4px;
+    align-self: flex-start;
+    width: fit-content;
+  }
+  .typing-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: typingBounce 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typingBounce {
+    0%,60%,100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  /* ─── AI SCREEN HEADER ─── */
+  .ai-screen-header {
+    background: linear-gradient(135deg, #0d3320 0%, #1a7a3c 50%, #25a352 100%);
+    padding: 20px 18px 18px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .ai-pill {
+    background: rgba(255,255,255,0.18);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  /* ─── SEASONAL PRICE CHART ─── */
+  .price-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 80px;
+    padding: 0 4px;
+    margin: 12px 0 6px;
+  }
+  .price-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .price-bar {
+    width: 100%;
+    border-radius: 5px 5px 0 0;
+    transition: height 0.6s ease;
+    min-height: 8px;
+  }
+  .price-bar-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .price-bar-val {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     LANDING / ROLE SELECTION
+════════════════════════════════════════ -->
+<div id="screen-landing" class="screen active">
+  <div style="text-align:center; position:relative; z-index:1;">
+    <div class="land-logo">🌾</div>
+    <div class="land-title" id="land-title">KisanYantra</div>
+    <div class="land-subtitle" id="land-subtitle">Farm Machinery — Anytime, Nearby</div>
+  </div>
+  <div class="land-cards">
+    <div class="land-card" onclick="chooseRole('farmer')">
+      <div class="land-card-icon">👨‍🌾</div>
+      <div class="land-card-text">
+        <h3 id="lc-farmer">I am a Farmer</h3>
+        <p id="lc-farmer-sub">Find & book machines nearby</p>
+      </div>
+    </div>
+    <div class="land-card" onclick="chooseRole('owner')">
+      <div class="land-card-icon">🚜</div>
+      <div class="land-card-text">
+        <h3 id="lc-owner">I am a Machine Owner</h3>
+        <p id="lc-owner-sub">List your tractor & earn money</p>
+      </div>
+    </div>
+    <div class="land-card" onclick="goScreen('screen-admin-login')">
+      <div class="land-card-icon">🛡️</div>
+      <div class="land-card-text">
+        <h3>Admin Panel</h3>
+        <p>Manage platform & users</p>
+      </div>
+    </div>
+  </div>
+  <div class="land-lang">
+    <button class="lang-btn active" onclick="setLang('en',this)">English</button>
+    <button class="lang-btn" onclick="setLang('ta',this)">தமிழ்</button>
+    <button class="lang-btn" onclick="setLang('te',this)">తెలుగు</button>
+    <button class="lang-btn" onclick="setLang('hi',this)">हिन्दी</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     FARMER AUTH
+════════════════════════════════════════ -->
+<div id="screen-farmer-auth" class="screen">
+  <div style="background:linear-gradient(135deg,#1a7a3c,#25a352); padding:32px 20px 28px; text-align:center; color:#fff;">
+    <div style="font-size:3rem;">👨‍🌾</div>
+    <div style="font-size:1.5rem; font-weight:800; margin-top:8px;" id="fa-title">Farmer Login</div>
+    <div style="font-size:0.9rem; opacity:0.85; margin-top:4px;" id="fa-sub">Enter your mobile number to continue</div>
+  </div>
+  <div class="screen-body" style="padding-bottom:30px;">
+    <div class="steps" style="margin-top:8px;">
+      <div class="step-dot active" id="step1">1</div>
+      <div class="step-line" id="line1"></div>
+      <div class="step-dot" id="step2">2</div>
+      <div class="step-line" id="line2"></div>
+      <div class="step-dot" id="step3">3</div>
+    </div>
+    <!-- Step 1: Phone -->
+    <div id="auth-step-1">
+      <div class="form-group">
+        <label class="form-label" id="lbl-phone">Mobile Number</label>
+        <div class="phone-input-wrap">
+          <div class="phone-prefix">🇮🇳 +91</div>
+          <input class="form-control" type="tel" id="farmer-phone" maxlength="10" placeholder="9876543210">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" onclick="authStep2()" id="btn-get-otp">Get OTP 📱</button>
+      <div style="text-align:center; margin-top:20px; font-size:0.85rem; color:var(--muted);">
+        New user? OTP will create your account automatically.
+      </div>
+    </div>
+    <!-- Step 2: OTP -->
+    <div id="auth-step-2" style="display:none;">
+      <div style="text-align:center; margin-bottom:18px;">
+        <div style="font-size:0.95rem; color:var(--muted);">OTP sent to <strong id="otp-phone-display"></strong></div>
+      </div>
+      <div class="otp-inputs">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,1)">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,2)">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,3)">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,4)">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,5)">
+        <input class="otp-digit" type="number" maxlength="1" oninput="otpMove(this,6)">
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" onclick="verifyOtp()">Verify OTP ✅</button>
+      <div style="text-align:center; margin-top:14px;">
+        <span style="font-size:0.85rem; color:var(--green); font-weight:700; cursor:pointer;" onclick="authStep2()">Resend OTP</span>
+      </div>
+    </div>
+    <!-- Step 3: Profile -->
+    <div id="auth-step-3" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">Your Name</label>
+        <input class="form-control" type="text" id="farmer-name" placeholder="Rajan Kumar">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Village / Town</label>
+        <input class="form-control" type="text" id="farmer-village" placeholder="Thanjavur, Tamil Nadu">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Farm Size (Acres)</label>
+        <select class="form-control" id="farmer-acres">
+          <option>Less than 2 acres</option>
+          <option>2 – 5 acres</option>
+          <option>5 – 10 acres</option>
+          <option>More than 10 acres</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Language Preference</label>
+        <select class="form-control" id="farmer-lang-pref" onchange="setLangFromSelect(this.value)">
+          <option value="en">English</option>
+          <option value="ta">Tamil – தமிழ்</option>
+          <option value="te">Telugu – తెలుగు</option>
+          <option value="hi">Hindi – हिन्दी</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" onclick="farmerProfileDone()" style="margin-top:6px;">Start Finding Machines 🚜</button>
+    </div>
+    <div style="margin-top:24px; text-align:center;">
+      <button class="btn btn-outline btn-sm" onclick="goScreen('screen-landing')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     FARMER HOME
+════════════════════════════════════════ -->
+<div id="screen-farmer-home" class="screen">
+  <div class="app-header">
+    <span style="font-size:1.4rem;">🌾</span>
+    <h2>KisanYantra</h2>
+    <div class="header-right">
+      <button class="header-icon-btn" onclick="goScreen('screen-ai-features')" style="background:rgba(255,255,255,0.25); position:relative;">
+        🤖
+        <span style="position:absolute;top:-2px;right:-2px;background:#f5a623;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--green);"></span>
+      </button>
+      <div class="relative">
+        <button class="header-icon-btn" onclick="showToast('🔔 2 new notifications')">🔔</button>
+        <div class="notif-dot"></div>
+      </div>
+      <button class="header-icon-btn" onclick="goScreen('screen-farmer-profile')">👤</button>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="welcome-banner">
+      <div class="welcome-text">
+        <h3 id="wb-hello">Good Morning! 👋</h3>
+        <p id="wb-sub">Find machines for your field today</p>
+      </div>
+      <div class="welcome-emoji">🌤️</div>
+    </div>
+
+    <div class="location-strip" onclick="showModal('modal-location')">
+      <span class="loc-icon">📍</span>
+      <div class="loc-text">
+        <div class="loc-name" id="farmer-loc-display">Thanjavur, Tamil Nadu</div>
+        <div class="loc-sub">Tap to change location</div>
+      </div>
+      <span class="loc-change">Change</span>
+    </div>
+
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" id="machine-search" placeholder="Search tractor, harvester..." oninput="filterMachines()">
+      </div>
+      <button class="voice-btn" id="voice-btn" onclick="toggleVoiceSearch()" title="Voice Search">
+        🎤
+      </button>
+      <button class="btn btn-primary" style="padding:13px 14px; border-radius:14px; flex-shrink:0;" onclick="showModal('modal-filters')">⚙️</button>
+    </div>
+    <div class="voice-transcript" id="voice-transcript">🎤 Listening... say "tractor near me" or "harvester"</div>
+
+    <!-- WEATHER WIDGET -->
+    <div class="weather-widget" id="weather-widget">
+      <div class="weather-main">
+        <div>
+          <div style="font-size:0.8rem; opacity:0.8; font-weight:600; margin-bottom:2px;">📍 Thanjavur, Tamil Nadu</div>
+          <div class="weather-temp" id="w-temp">32°C</div>
+          <div class="weather-desc" id="w-desc">Partly Cloudy · Humidity 68%</div>
+          <div class="weather-alert" id="w-alert">
+            ⚠️ <span id="w-alert-text">Rain expected Thursday — plan bookings early!</span>
+          </div>
+        </div>
+        <div class="weather-icon-big" id="w-icon">⛅</div>
+      </div>
+      <div class="weather-forecast" id="weather-forecast">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- SMART PRICING ALERT -->
+    <div class="pricing-alert-strip good" onclick="goScreen('screen-ai-features')">
+      <div class="pricing-alert-icon">📉</div>
+      <div class="pricing-alert-text">
+        <div class="pricing-alert-title">💡 Good time to book a Tractor!</div>
+        <div class="pricing-alert-sub">Prices are 18% below seasonal average this week</div>
+        <div class="price-trend-bar" style="margin-top:6px;">
+          <div class="price-trend-fill" style="width:35%; background:var(--green);"></div>
+        </div>
+      </div>
+      <span style="color:var(--green); font-weight:800; font-size:1.1rem;">›</span>
+    </div>
+
+    <!-- CROP AI ADVISOR BUTTON -->
+    <button class="crop-advisor-btn" onclick="goScreen('screen-ai-features')">
+      <div class="crop-advisor-icon">🌱</div>
+      <div class="crop-advisor-text">
+        <h4>AI Crop Advisor</h4>
+        <p>Tell your crop → get the right machine suggestions</p>
+      </div>
+      <span style="font-size:1.3rem; opacity:0.8;">›</span>
+    </button>
+
+    <div class="filter-chips" id="filter-chips">
+      <button class="chip active" onclick="setChip(this,'All')">🌾 All</button>
+      <button class="chip" onclick="setChip(this,'Tractor')">🚜 Tractor</button>
+      <button class="chip" onclick="setChip(this,'Harvester')">🌾 Harvester</button>
+      <button class="chip" onclick="setChip(this,'Rotavator')">⚙️ Rotavator</button>
+      <button class="chip" onclick="setChip(this,'Plough')">🔧 Plough</button>
+      <button class="chip" onclick="setChip(this,'Sprayer')">💧 Sprayer</button>
+    </div>
+
+    <!-- MAP VIEW -->
+    <div class="map-view" onclick="showModal('modal-fullmap')">
+      <span class="map-pin" style="top:35%;left:45%;" title="Rajan's Tractor">📍</span>
+      <span class="map-pin" style="top:55%;left:30%;" title="Farmer's Harvester">🚜</span>
+      <span class="map-pin" style="top:42%;left:65%;" title="Muthu Rotavator">⚙️</span>
+      <span class="map-pin" style="top:60%;left:58%;" title="Anbu Plough">🔧</span>
+      <span class="map-label">🗺️ Machine Map</span>
+      <span class="map-sublabel">Tap to see full map</span>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title" id="nearby-title">📡 Nearby Machines</span>
+      <span class="section-link" onclick="showModal('modal-filters')">Filter</span>
+    </div>
+
+    <div id="machine-list">
+      <!-- Populated by JS -->
+    </div>
+
+    <div style="text-align:center; padding:10px 0 6px;">
+      <button class="btn btn-outline btn-sm" onclick="showToast('Loading more machines...')">Load More</button>
+    </div>
+
+    <div class="divider"></div>
+    <button class="emergency-btn" onclick="showModal('modal-emergency')">
+      🚨 Emergency Help Line
+    </button>
+  </div>
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('home', this)"><span class="nav-icon">🏠</span><span id="nav-home">Home</span></button>
+    <button class="nav-item" onclick="switchTab('bookings', this)"><span class="nav-icon">📋</span><span id="nav-book">Bookings</span></button>
+    <button class="nav-item" onclick="switchTab('map', this)"><span class="nav-icon">🗺️</span><span id="nav-map">Map</span></button>
+    <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span><span id="nav-prof">Profile</span></button>
+  </nav>
+</div>
+
+<!-- ════════════════════════════════════════
+     MACHINE DETAIL MODAL
+════════════════════════════════════════ -->
+<div id="modal-machine-detail" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div id="machine-detail-content"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     BOOKING MODAL
+════════════════════════════════════════ -->
+<div id="modal-booking" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📅 Book Machine</div>
+    <div id="booking-machine-name" style="text-align:center; font-size:1rem; color:var(--muted); margin-bottom:16px; font-weight:600;"></div>
+    <div class="form-group">
+      <label class="form-label">Select Date</label>
+      <input class="form-control" type="date" id="book-date" min="">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Start Time</label>
+      <select class="form-control" id="book-time">
+        <option>6:00 AM</option><option>7:00 AM</option><option>8:00 AM</option>
+        <option>9:00 AM</option><option>10:00 AM</option><option>11:00 AM</option>
+        <option>12:00 PM</option><option>1:00 PM</option><option>2:00 PM</option>
+        <option>3:00 PM</option><option>4:00 PM</option><option>5:00 PM</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Duration</label>
+      <select class="form-control" id="book-duration">
+        <option>2 Hours</option><option>4 Hours</option><option>6 Hours</option>
+        <option>8 Hours (Full Day)</option><option>1 Acre</option><option>2 Acres</option>
+        <option>5 Acres</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes to Owner (Optional)</label>
+      <input class="form-control" type="text" id="book-notes" placeholder="Field near the river, bring extra fuel">
+    </div>
+    <div class="card" style="margin-bottom:16px; background:var(--green-pale); border-color:var(--green);">
+      <div class="card-body">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:700; color:var(--green);">Estimated Cost</span>
+          <span style="font-size:1.3rem; font-weight:800; color:var(--green);" id="booking-cost">₹ 800</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-outline" style="flex:1;" onclick="closeModal('modal-booking')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="confirmBooking()">Confirm Booking ✅</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     LOCATION MODAL
+════════════════════════════════════════ -->
+<div id="modal-location" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📍 Set Your Location</div>
+    <button class="btn btn-sky btn-full" style="margin-bottom:14px;" onclick="useGPS()">
+      📡 Use GPS Location (Recommended)
+    </button>
+    <div class="divider" style="margin:10px 0; text-align:center; position:relative;">
+      <span style="background:#fff; padding:0 10px; color:var(--muted); font-size:0.85rem; position:absolute; left:50%; transform:translateX(-50%); top:-10px;">OR</span>
+    </div>
+    <div class="form-group" style="margin-top:10px;">
+      <label class="form-label">Enter Village / Town</label>
+      <input class="form-control" type="text" id="manual-location" placeholder="e.g. Thanjavur, Tamil Nadu">
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-size:0.88rem; color:var(--muted); margin-bottom:10px; font-weight:600;">Recent Locations:</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div class="location-strip" style="padding:10px 12px;" onclick="setLocation('Thanjavur, Tamil Nadu')">
+          <span class="loc-icon" style="font-size:1.1rem;">🕐</span>
+          <div class="loc-text"><div class="loc-name" style="font-size:0.88rem;">Thanjavur, Tamil Nadu</div></div>
+        </div>
+        <div class="location-strip" style="padding:10px 12px;" onclick="setLocation('Madurai, Tamil Nadu')">
+          <span class="loc-icon" style="font-size:1.1rem;">🕐</span>
+          <div class="loc-text"><div class="loc-name" style="font-size:0.88rem;">Madurai, Tamil Nadu</div></div>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="saveManualLocation()">Set Location ✅</button>
+  </div>
+</div>
+
+<!-- FILTER MODAL -->
+<div id="modal-filters" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚙️ Filter Machines</div>
+    <div class="form-group">
+      <label class="form-label">Distance</label>
+      <select class="form-control">
+        <option>Within 5 km</option>
+        <option>Within 10 km</option>
+        <option>Within 20 km</option>
+        <option>Within 50 km</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Price Range (per hour)</label>
+      <select class="form-control">
+        <option>Any Price</option>
+        <option>Under ₹500/hr</option>
+        <option>₹500–₹1000/hr</option>
+        <option>Above ₹1000/hr</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Availability</label>
+      <select class="form-control">
+        <option>Any Time</option>
+        <option>Available Today</option>
+        <option>Available This Week</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Rating</label>
+      <select class="form-control">
+        <option>Any Rating</option>
+        <option>4+ Stars ⭐⭐⭐⭐</option>
+        <option>4.5+ Stars ⭐⭐⭐⭐⭐</option>
+      </select>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="closeModal('modal-filters'); showToast('Filters Applied ✅')">Apply Filters</button>
+  </div>
+</div>
+
+<!-- EMERGENCY MODAL -->
+<div id="modal-emergency" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🚨 Emergency Support</div>
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <a href="tel:18001234567" class="btn btn-danger btn-lg btn-full" style="text-decoration:none;">📞 Helpline: 1800-123-4567 (Free)</a>
+      <a href="tel:18001801551" class="btn btn-sky btn-full" style="text-decoration:none;">🌾 Kisan Call Center: 1800-180-1551</a>
+      <a href="tel:100" class="btn btn-outline btn-full" style="text-decoration:none; color:var(--red); border-color:var(--red);">🚔 Police: 100</a>
+      <div class="card" style="background:#fff8e8; border-color:var(--amber);">
+        <div class="card-body" style="font-size:0.85rem; color:#7a5200;">
+          <strong>⚠️ Note:</strong> For disputes with machine owners, call our helpline. We are available 6 AM – 9 PM daily.
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-outline btn-full" style="margin-top:14px;" onclick="closeModal('modal-emergency')">Close</button>
+  </div>
+</div>
+
+<!-- FULL MAP MODAL -->
+<div id="modal-fullmap" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🗺️ Machines Near You</div>
+    <div style="background:linear-gradient(135deg,#c8e6a8,#a0cc78); border-radius:14px; height:240px; position:relative; overflow:hidden; margin-bottom:16px;">
+      <div style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.1) 0,rgba(255,255,255,0.1) 1px,transparent 1px,transparent 28px),repeating-linear-gradient(90deg,rgba(255,255,255,0.1) 0,rgba(255,255,255,0.1) 1px,transparent 1px,transparent 28px);"></div>
+      <span style="position:absolute;top:40%;left:48%;font-size:2rem;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4));" title="You">📍</span>
+      <span style="position:absolute;top:28%;left:38%;font-size:1.8rem;cursor:pointer;" title="Rajan Tractor (2km)">🚜</span>
+      <span style="position:absolute;top:55%;left:32%;font-size:1.8rem;cursor:pointer;" title="Muthu Harvester (3.5km)">🌾</span>
+      <span style="position:absolute;top:38%;left:62%;font-size:1.8rem;cursor:pointer;" title="Kumar Rotavator (4km)">⚙️</span>
+      <span style="position:absolute;top:62%;left:60%;font-size:1.8rem;cursor:pointer;" title="Anbu Plough (6km)">🔧</span>
+      <div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.5);color:#fff;border-radius:20px;padding:5px 14px;font-size:0.75rem;font-weight:700;">
+        📍 You &nbsp;|&nbsp; 🚜 Tractor &nbsp;|&nbsp; 🌾 Harvester
+      </div>
+    </div>
+    <div style="font-size:0.88rem;color:var(--muted); text-align:center; margin-bottom:14px;">
+      Google Maps integration coming soon. Showing demo view.
+    </div>
+    <button class="btn btn-outline btn-full" onclick="closeModal('modal-fullmap')">Close</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     FARMER BOOKINGS
+════════════════════════════════════════ -->
+<div id="screen-farmer-bookings" class="screen">
+  <div class="app-header">
+    <h2>📋 My Bookings</h2>
+  </div>
+  <div class="screen-body">
+    <div class="filter-chips">
+      <button class="chip active" onclick="setChip(this,'All')">All</button>
+      <button class="chip" onclick="setChip(this,'Pending')">Pending</button>
+      <button class="chip" onclick="setChip(this,'Confirmed')">Confirmed</button>
+      <button class="chip" onclick="setChip(this,'Completed')">Completed</button>
+    </div>
+    <div id="farmer-bookings-list"></div>
+  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item" onclick="switchTab('home', this)"><span class="nav-icon">🏠</span>Home</button>
+    <button class="nav-item active" onclick="switchTab('bookings', this)"><span class="nav-icon">📋</span>Bookings</button>
+    <button class="nav-item" onclick="switchTab('map', this)"><span class="nav-icon">🗺️</span>Map</button>
+    <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span>Profile</button>
+  </nav>
+</div>
+
+<!-- ════════════════════════════════════════
+     FARMER PROFILE
+════════════════════════════════════════ -->
+<div id="screen-farmer-profile" class="screen">
+  <div class="app-header">
+    <h2>👤 My Profile</h2>
+    <div class="header-right">
+      <button class="header-icon-btn" onclick="showToast('⚙️ Settings coming soon')">⚙️</button>
+    </div>
+  </div>
+  <div class="screen-body" style="padding:0 0 90px;">
+    <div class="profile-hero">
+      <div class="avatar-circle">👨‍🌾</div>
+      <div class="profile-name" id="profile-name-display">Rajan Kumar</div>
+      <div class="profile-role">🌾 Farmer · Thanjavur</div>
+      <div style="margin-top:10px; display:flex; justify-content:center; gap:12px;">
+        <div style="text-align:center;">
+          <div style="font-size:1.4rem; font-weight:800;">5</div>
+          <div style="font-size:0.75rem; opacity:0.8;">Bookings</div>
+        </div>
+        <div style="width:1px; background:rgba(255,255,255,0.3);"></div>
+        <div style="text-align:center;">
+          <div style="font-size:1.4rem; font-weight:800;">4.8</div>
+          <div style="font-size:0.75rem; opacity:0.8;">Rating</div>
+        </div>
+        <div style="width:1px; background:rgba(255,255,255,0.3);"></div>
+        <div style="text-align:center;">
+          <div style="font-size:1.4rem; font-weight:800;">12</div>
+          <div style="font-size:0.75rem; opacity:0.8;">Acres Covered</div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:18px 16px;">
+      <div class="card">
+        <div class="card-body">
+          <div style="font-weight:700; margin-bottom:14px; font-size:0.95rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">Personal Info</div>
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-control" type="text" value="Rajan Kumar" id="edit-name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input class="form-control" type="tel" value="+91 9876543210" readonly style="background:#f5f5f5;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Village / Location</label>
+            <input class="form-control" type="text" value="Thanjavur, Tamil Nadu" id="edit-village">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Language</label>
+            <select class="form-control" onchange="setLangFromSelect(this.value)">
+              <option value="en">English</option>
+              <option value="ta">Tamil</option>
+              <option value="te">Telugu</option>
+              <option value="hi">Hindi</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-full" onclick="showToast('Profile updated ✅')">Save Changes</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div style="font-weight:700; margin-bottom:12px; font-size:0.95rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">Quick Actions</div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn btn-outline btn-full" onclick="showToast('Support: 1800-123-4567')">📞 Contact Support</button>
+            <button class="btn btn-outline btn-full" onclick="showToast('Opening Help Center...')">❓ Help & FAQ</button>
+            <button class="btn btn-danger btn-full" style="margin-top:4px;" onclick="logout()">🚪 Logout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item" onclick="switchTab('home', this)"><span class="nav-icon">🏠</span>Home</button>
+    <button class="nav-item" onclick="switchTab('bookings', this)"><span class="nav-icon">📋</span>Bookings</button>
+    <button class="nav-item" onclick="switchTab('map', this)"><span class="nav-icon">🗺️</span>Map</button>
+    <button class="nav-item active" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span>Profile</button>
+  </nav>
+</div>
+
+<!-- ════════════════════════════════════════
+     OWNER AUTH
+════════════════════════════════════════ -->
+<div id="screen-owner-auth" class="screen">
+  <div style="background:linear-gradient(135deg,#7a4e2d,#c87941); padding:32px 20px 28px; text-align:center; color:#fff;">
+    <div style="font-size:3rem;">🚜</div>
+    <div style="font-size:1.5rem; font-weight:800; margin-top:8px;">Machine Owner Login</div>
+    <div style="font-size:0.9rem; opacity:0.85; margin-top:4px;">Register your machine & start earning</div>
+  </div>
+  <div class="screen-body" style="padding-bottom:30px;">
+    <div class="form-group" style="margin-top:8px;">
+      <label class="form-label">Mobile Number</label>
+      <div class="phone-input-wrap">
+        <div class="phone-prefix">🇮🇳 +91</div>
+        <input class="form-control" type="tel" id="owner-phone" maxlength="10" placeholder="9876543210">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Owner Name</label>
+      <input class="form-control" type="text" id="owner-name-input" placeholder="Muthu Selvam">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Location</label>
+      <input class="form-control" type="text" id="owner-location-input" placeholder="Kumbakonam, Tamil Nadu">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ID Proof Type</label>
+      <select class="form-control">
+        <option>Aadhaar Card</option>
+        <option>PAN Card</option>
+        <option>Voter ID</option>
+        <option>Driving Licence</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">ID Number</label>
+      <input class="form-control" type="text" placeholder="XXXX-XXXX-XXXX">
+    </div>
+    <button class="btn btn-amber btn-full btn-lg" onclick="ownerLogin()" style="margin-top:6px;">Register as Owner 🚜</button>
+    <div style="margin-top:16px; text-align:center;">
+      <button class="btn btn-outline btn-sm" onclick="goScreen('screen-landing')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     OWNER DASHBOARD
+════════════════════════════════════════ -->
+<div id="screen-owner-home" class="screen">
+  <div class="app-header" style="background:linear-gradient(135deg,#7a4e2d,#c87941);">
+    <span style="font-size:1.4rem;">🚜</span>
+    <h2>Owner Dashboard</h2>
+    <div class="header-right">
+      <button class="header-icon-btn" onclick="goScreen('screen-add-machine')">➕</button>
+      <button class="header-icon-btn" onclick="goScreen('screen-owner-profile')">👤</button>
+    </div>
+  </div>
+  <div class="screen-body">
+    <div class="welcome-banner" style="background:linear-gradient(135deg,#7a4e2d,#c87941);">
+      <div class="welcome-text">
+        <h3>Hello, Muthu! 👋</h3>
+        <p>You have 2 pending requests</p>
+      </div>
+      <div class="welcome-emoji">💰</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-number">₹4,200</div>
+        <div class="stat-label">This Week</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number">8</div>
+        <div class="stat-label">Total Bookings</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number">4.7⭐</div>
+        <div class="stat-label">Rating</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number">2</div>
+        <div class="stat-label">Pending Requests</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">📩 Pending Requests</span>
+    </div>
+
+    <div id="owner-requests-list">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">🚜 My Machines</span>
+      <button class="btn btn-amber btn-sm" onclick="goScreen('screen-add-machine')">+ Add</button>
+    </div>
+    <div id="owner-machine-list">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchOwnerTab('home',this)"><span class="nav-icon">🏠</span>Dashboard</button>
+    <button class="nav-item" onclick="switchOwnerTab('requests',this)"><span class="nav-icon">📩</span>Requests</button>
+    <button class="nav-item" onclick="switchOwnerTab('earnings',this)"><span class="nav-icon">💰</span>Earnings</button>
+    <button class="nav-item" onclick="switchOwnerTab('profile',this)"><span class="nav-icon">👤</span>Profile</button>
+  </nav>
+</div>
+
+<!-- ════════════════════════════════════════
+     ADD MACHINE SCREEN
+════════════════════════════════════════ -->
+<div id="screen-add-machine" class="screen">
+  <div class="app-header" style="background:linear-gradient(135deg,#7a4e2d,#c87941);">
+    <button class="back-btn" onclick="goScreen('screen-owner-home')">←</button>
+    <h2>Add New Machine</h2>
+  </div>
+  <div class="screen-body" style="padding-bottom:40px;">
+    <div class="form-group">
+      <label class="form-label">Machine Type</label>
+      <select class="form-control" id="machine-type-select" onchange="updateMachineIcon()">
+        <option value="🚜">🚜 Tractor</option>
+        <option value="🌾">🌾 Harvester / Combine</option>
+        <option value="⚙️">⚙️ Rotavator</option>
+        <option value="🔧">🔧 Plough</option>
+        <option value="💧">💧 Sprayer</option>
+        <option value="🪚">🪚 Thresher</option>
+        <option value="🌱">🌱 Seed Drill</option>
+        <option value="🚛">🚛 Loader / JCB</option>
+      </select>
+    </div>
+    <div style="text-align:center; font-size:4rem; margin:10px 0;" id="machine-preview-icon">🚜</div>
+    <div class="form-group">
+      <label class="form-label">Machine Name / Model</label>
+      <input class="form-control" type="text" id="new-machine-name" placeholder="e.g. Mahindra 475 DI Tractor">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Manufacturing Year</label>
+      <select class="form-control">
+        <option>2024</option><option>2023</option><option>2022</option>
+        <option>2021</option><option>2020</option><option>2019</option>
+        <option>2018</option><option>2017</option><option>Older</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pricing Type</label>
+      <div style="display:flex; gap:10px;">
+        <label style="flex:1; cursor:pointer;">
+          <input type="radio" name="price-type" value="hour" checked style="margin-right:6px;">
+          Per Hour
+        </label>
+        <label style="flex:1; cursor:pointer;">
+          <input type="radio" name="price-type" value="acre" style="margin-right:6px;">
+          Per Acre
+        </label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Price (₹)</label>
+      <input class="form-control" type="number" id="machine-price" placeholder="e.g. 400">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description (Optional)</label>
+      <input class="form-control" type="text" id="machine-desc" placeholder="Good condition, available weekdays">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Availability</label>
+      <div style="display:flex; flex-direction:column; gap:8px;" id="avail-days">
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600;">
+          <input type="checkbox" checked> Monday–Friday
+        </label>
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600;">
+          <input type="checkbox" checked> Saturday
+        </label>
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600;">
+          <input type="checkbox"> Sunday
+        </label>
+      </div>
+    </div>
+    <button class="btn btn-amber btn-full btn-lg" onclick="addMachine()" style="margin-top:10px;">List My Machine ✅</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     OWNER PROFILE
+════════════════════════════════════════ -->
+<div id="screen-owner-profile" class="screen">
+  <div class="app-header" style="background:linear-gradient(135deg,#7a4e2d,#c87941);">
+    <button class="back-btn" onclick="goScreen('screen-owner-home')">←</button>
+    <h2>Owner Profile</h2>
+  </div>
+  <div class="screen-body" style="padding:0 0 40px;">
+    <div class="profile-hero" style="background:linear-gradient(135deg,#7a4e2d,#c87941);">
+      <div class="avatar-circle">👨‍🔧</div>
+      <div class="profile-name">Muthu Selvam</div>
+      <div class="profile-role">🚜 Machine Owner · Kumbakonam</div>
+      <div style="margin-top:8px; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <span class="stars">★★★★★</span>
+        <span style="font-weight:700; font-size:0.9rem;">4.7</span>
+        <span style="opacity:0.7; font-size:0.82rem;">(12 reviews)</span>
+      </div>
+    </div>
+    <div style="padding:16px;">
+      <div class="card">
+        <div class="card-body">
+          <div style="font-weight:700; margin-bottom:12px; color:var(--muted); text-transform:uppercase; font-size:0.85rem; letter-spacing:0.04em;">Recent Reviews</div>
+          <div class="review-item">
+            <div class="review-header">
+              <div class="review-avatar">👨‍🌾</div>
+              <div>
+                <div class="review-name">Rajan Kumar</div>
+                <div class="stars" style="font-size:0.8rem;">★★★★★</div>
+              </div>
+              <div class="review-date" style="margin-left:auto;">2 days ago</div>
+            </div>
+            <div class="review-text">Tractor was in excellent condition. Muthu was very helpful and arrived on time. Highly recommend!</div>
+          </div>
+          <div class="review-item">
+            <div class="review-header">
+              <div class="review-avatar">👩‍🌾</div>
+              <div>
+                <div class="review-name">Lakshmi Devi</div>
+                <div class="stars" style="font-size:0.8rem;">★★★★☆</div>
+              </div>
+              <div class="review-date" style="margin-left:auto;">1 week ago</div>
+            </div>
+            <div class="review-text">Good service, ploughing work was done well. Could be a bit faster next time.</div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-full" onclick="logout()" style="margin-top:10px;">🚪 Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     ADMIN LOGIN
+════════════════════════════════════════ -->
+<div id="screen-admin-login" class="screen">
+  <div style="background:linear-gradient(135deg,#1a2a3a,#2b4a6a); padding:40px 20px 32px; text-align:center; color:#fff;">
+    <div style="font-size:3rem;">🛡️</div>
+    <div style="font-size:1.5rem; font-weight:800; margin-top:8px;">Admin Panel</div>
+    <div style="font-size:0.9rem; opacity:0.7; margin-top:4px;">KisanYantra Administration</div>
+  </div>
+  <div class="screen-body" style="padding-bottom:40px;">
+    <div class="form-group" style="margin-top:10px;">
+      <label class="form-label">Admin Username</label>
+      <input class="form-control" type="text" id="admin-user" placeholder="admin">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input class="form-control" type="password" id="admin-pass" placeholder="••••••••">
+    </div>
+    <button class="btn btn-full btn-lg" onclick="adminLogin()" style="background:linear-gradient(135deg,#1a2a3a,#2b4a6a); color:#fff;">Login to Admin Panel 🛡️</button>
+    <div style="margin-top:20px; text-align:center;">
+      <button class="btn btn-outline btn-sm" onclick="goScreen('screen-landing')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     ADMIN DASHBOARD
+════════════════════════════════════════ -->
+<div id="screen-admin-dash" class="screen">
+  <div class="admin-header">
+    <span style="font-size:1.8rem;">🛡️</span>
+    <div>
+      <div style="font-size:1.2rem; font-weight:800;">Admin Dashboard</div>
+      <div style="font-size:0.8rem; opacity:0.7;">KisanYantra Platform</div>
+    </div>
+    <button class="btn btn-sm" style="margin-left:auto; background:rgba(255,255,255,0.15); color:#fff; border:none;" onclick="logout()">Logout</button>
+  </div>
+  <div class="screen-body">
+    <div class="section-header" style="margin-top:4px;">
+      <span class="section-title">📊 Platform Statistics</span>
+    </div>
+    <div class="admin-stat-grid" style="margin-bottom:20px;">
+      <div class="admin-stat">
+        <div class="admin-stat-num" style="color:var(--green);">1,248</div>
+        <div class="admin-stat-lbl">Total Farmers</div>
+      </div>
+      <div class="admin-stat">
+        <div class="admin-stat-num" style="color:#c87941;">342</div>
+        <div class="admin-stat-lbl">Machine Owners</div>
+      </div>
+      <div class="admin-stat">
+        <div class="admin-stat-num" style="color:var(--sky);">3,892</div>
+        <div class="admin-stat-lbl">Total Bookings</div>
+      </div>
+      <div class="admin-stat">
+        <div class="admin-stat-num" style="color:var(--amber);">₹8.4L</div>
+        <div class="admin-stat-lbl">Revenue (Month)</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">⏳ Pending Verifications</span>
+      <span class="badge badge-red">4 Pending</span>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="admin-user-row">
+          <div class="admin-user-avatar">👨‍🔧</div>
+          <div class="admin-user-info">
+            <div class="admin-user-name">Senthil Kumar</div>
+            <div class="admin-user-meta">🚜 Tractor Owner · Trichy</div>
+            <div class="admin-user-meta">ID: Aadhaar submitted ✓</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="showToast('✅ Senthil Kumar Verified!')">Verify</button>
+            <button class="btn btn-danger btn-sm" onclick="showToast('❌ Account rejected')">Reject</button>
+          </div>
+        </div>
+        <div class="admin-user-row">
+          <div class="admin-user-avatar">👨‍🔧</div>
+          <div class="admin-user-info">
+            <div class="admin-user-name">Arumugam P</div>
+            <div class="admin-user-meta">🌾 Harvester Owner · Madurai</div>
+            <div class="admin-user-meta">ID: Voter ID submitted ✓</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="showToast('✅ Arumugam Verified!')">Verify</button>
+            <button class="btn btn-danger btn-sm" onclick="showToast('❌ Account rejected')">Reject</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-header" style="margin-top:8px;">
+      <span class="section-title">👥 All Users</span>
+      <span class="section-link" onclick="showToast('Exporting user list...')">Export</span>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="admin-user-row">
+          <div class="admin-user-avatar">👨‍🌾</div>
+          <div class="admin-user-info">
+            <div class="admin-user-name">Rajan Kumar</div>
+            <div class="admin-user-meta">Farmer · +91 98765 43210</div>
+            <div><span class="badge badge-green">Active</span></div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="showToast('⚠️ User blocked')">Block</button>
+        </div>
+        <div class="admin-user-row">
+          <div class="admin-user-avatar">👨‍🔧</div>
+          <div class="admin-user-info">
+            <div class="admin-user-name">Muthu Selvam</div>
+            <div class="admin-user-meta">Owner · +91 87654 32109</div>
+            <div><span class="badge badge-green">Verified ✓</span></div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="showToast('⚠️ User blocked')">Block</button>
+        </div>
+        <div class="admin-user-row">
+          <div class="admin-user-avatar">❓</div>
+          <div class="admin-user-info">
+            <div class="admin-user-name">Unknown User</div>
+            <div class="admin-user-meta">Suspicious activity</div>
+            <div><span class="badge badge-red">Flagged</span></div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="showToast('🚫 Fake account removed')">Remove</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-header" style="margin-top:8px;">
+      <span class="section-title">📈 Recent Activity</span>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:0.88rem;">
+          <div>🚜 <strong>New booking</strong> – Rajan booked Muthu's Tractor · 2 min ago</div>
+          <div>👤 <strong>New registration</strong> – Senthil Kumar (Owner) · 18 min ago</div>
+          <div>⭐ <strong>Review posted</strong> – 5 stars on Arumugam's Harvester · 1 hr ago</div>
+          <div>🚨 <strong>Support call</strong> – Dispute on booking #2841 · 2 hrs ago</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     AI FEATURES HUB SCREEN
+════════════════════════════════════════ -->
+<div id="screen-ai-features" class="screen">
+  <div class="ai-screen-header">
+    <button class="back-btn" onclick="goScreen('screen-farmer-home')">←</button>
+    <div>
+      <div style="font-size:1.15rem; font-weight:800;">🤖 AI Smart Features</div>
+      <div class="ai-pill">✨ Powered by KisanYantra AI</div>
+    </div>
+  </div>
+  <div class="screen-body" style="padding-bottom:40px;">
+
+    <!-- ── WEATHER SECTION ── -->
+    <div class="section-header" style="margin-top:4px;">
+      <span class="section-title">🌤️ Live Weather & Farm Advisory</span>
+    </div>
+    <div class="weather-widget">
+      <div class="weather-main">
+        <div>
+          <div style="font-size:0.8rem; opacity:0.8; font-weight:600; margin-bottom:2px;">📍 Thanjavur, Tamil Nadu</div>
+          <div class="weather-temp">32°C</div>
+          <div class="weather-desc">Partly Cloudy · Humidity 68% · Wind 12 km/h</div>
+          <div class="weather-alert">
+            ⚠️ Rain expected Thursday — book your harvester before Wednesday!
+          </div>
+        </div>
+        <div class="weather-icon-big">⛅</div>
+      </div>
+      <div class="weather-forecast" id="weather-forecast-ai"></div>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-body">
+        <div style="font-weight:700; margin-bottom:10px; font-size:0.9rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">🌾 Today's Farm Advisory</div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:0.88rem;">
+          <div style="display:flex; gap:8px; align-items:flex-start;"><span>✅</span><span>Soil moisture is moderate — good day for ploughing and rotavation</span></div>
+          <div style="display:flex; gap:8px; align-items:flex-start;"><span>⚠️</span><span>Avoid spraying pesticides — wind speed above 10 km/h today</span></div>
+          <div style="display:flex; gap:8px; align-items:flex-start;"><span>💧</span><span>Low rainfall this week — consider irrigation before sowing</span></div>
+          <div style="display:flex; gap:8px; align-items:flex-start;"><span>🌡️</span><span>Temperature peak at 2 PM — schedule heavy work for morning hours</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CROP AI ADVISOR ── -->
+    <div class="section-header">
+      <span class="section-title">🌱 Crop-Based Machine Advisor</span>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-body">
+        <div style="font-size:0.88rem; color:var(--muted); margin-bottom:12px;">Select your crop type:</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;" id="crop-chips">
+          <button class="chip active" onclick="selectCrop(this,'Paddy')">🌾 Paddy</button>
+          <button class="chip" onclick="selectCrop(this,'Sugarcane')">🎋 Sugarcane</button>
+          <button class="chip" onclick="selectCrop(this,'Cotton')">🤍 Cotton</button>
+          <button class="chip" onclick="selectCrop(this,'Wheat')">🌿 Wheat</button>
+          <button class="chip" onclick="selectCrop(this,'Groundnut')">🥜 Groundnut</button>
+          <button class="chip" onclick="selectCrop(this,'Maize')">🌽 Maize</button>
+        </div>
+        <div style="font-size:0.88rem; color:var(--muted); margin-bottom:10px;">Select your current farming stage:</div>
+        <div class="crop-stage-grid" id="crop-stage-grid">
+          <div class="crop-stage-card" onclick="selectStage(this,'land-prep')">
+            <div class="cs-icon">🏜️</div>
+            <div class="cs-name">Land Preparation</div>
+            <div class="cs-desc">Before sowing</div>
+          </div>
+          <div class="crop-stage-card" onclick="selectStage(this,'sowing')">
+            <div class="cs-icon">🌱</div>
+            <div class="cs-name">Sowing / Planting</div>
+            <div class="cs-desc">Seed placement</div>
+          </div>
+          <div class="crop-stage-card" onclick="selectStage(this,'growing')">
+            <div class="cs-icon">🌿</div>
+            <div class="cs-name">Growing Stage</div>
+            <div class="cs-desc">Weeding & spray</div>
+          </div>
+          <div class="crop-stage-card" onclick="selectStage(this,'harvest')">
+            <div class="cs-icon">🌾</div>
+            <div class="cs-name">Harvesting</div>
+            <div class="cs-desc">Crop cutting</div>
+          </div>
+        </div>
+        <div class="ai-recommendation" id="ai-recommendation">
+          <div class="ai-rec-header">
+            <span style="font-size:1.2rem;">🤖</span>
+            <div>
+              <div style="font-weight:800; font-size:0.95rem;" id="rec-title">Recommended Machines</div>
+              <span class="ai-badge">AI Suggestion</span>
+            </div>
+          </div>
+          <div id="rec-machines-list"></div>
+          <button class="btn btn-primary btn-full" style="margin-top:12px;" onclick="goScreen('screen-farmer-home'); showToast('Showing recommended machines 🚜')">
+            Find These Machines Nearby →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SMART PRICING INTELLIGENCE ── -->
+    <div class="section-header">
+      <span class="section-title">📊 Smart Pricing Intelligence</span>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-body">
+        <div style="font-size:0.88rem; color:var(--muted); margin-bottom:6px;">Average price trend this year for <strong>Tractor</strong> (₹/hr):</div>
+        <div class="price-chart-bars" id="price-chart"></div>
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
+          <div class="pricing-alert-strip good" style="margin-bottom:0;">
+            <div class="pricing-alert-icon">📉</div>
+            <div class="pricing-alert-text">
+              <div class="pricing-alert-title">Tractor — Great time to book!</div>
+              <div class="pricing-alert-sub">₹380/hr avg now vs ₹460/hr in harvest season</div>
+            </div>
+            <span class="badge badge-green">−18%</span>
+          </div>
+          <div class="pricing-alert-strip warn" style="margin-bottom:0;">
+            <div class="pricing-alert-icon">📈</div>
+            <div class="pricing-alert-text">
+              <div class="pricing-alert-title">Harvester — Prices rising soon</div>
+              <div class="pricing-alert-sub">Harvest season starts in 3 weeks — book early!</div>
+            </div>
+            <span class="badge badge-amber">+12%</span>
+          </div>
+          <div class="pricing-alert-strip peak" style="margin-bottom:0;">
+            <div class="pricing-alert-icon">🔥</div>
+            <div class="pricing-alert-text">
+              <div class="pricing-alert-title">Sprayer — Peak demand now</div>
+              <div class="pricing-alert-sub">Post-monsoon pest control surge — limited availability</div>
+            </div>
+            <span class="badge badge-red">High</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── VOICE SEARCH SECTION ── -->
+    <div class="section-header">
+      <span class="section-title">🎤 Voice Search</span>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-body" style="text-align:center;">
+        <div style="font-size:0.88rem; color:var(--muted); margin-bottom:16px;">Tap the mic and speak in your language to find machines</div>
+        <button class="voice-btn" id="voice-btn-ai" onclick="toggleVoiceSearchAI()" style="width:72px; height:72px; font-size:1.8rem; margin:0 auto 14px;">🎤</button>
+        <div class="voice-transcript" id="voice-transcript-ai" style="display:none;">🎤 Listening...</div>
+        <div style="margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button class="chip" onclick="voiceDemoSearch('tractor')">🚜 "Tractor"</button>
+          <button class="chip" onclick="voiceDemoSearch('harvester near me')">🌾 "Harvester near me"</button>
+          <button class="chip" onclick="voiceDemoSearch('rotavator cheap')">⚙️ "Rotavator cheap"</button>
+          <button class="chip" onclick="voiceDemoSearch('plough tomorrow')">🔧 "Plough tomorrow"</button>
+        </div>
+        <div style="margin-top:12px; font-size:0.78rem; color:var(--muted);">Supports: English · தமிழ் · తెలుగు · हिन्दी</div>
+      </div>
+    </div>
+
+    <!-- ── AI CHATBOT PROMO ── -->
+    <div class="section-header">
+      <span class="section-title">💬 AI Farm Assistant</span>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div style="font-size:0.88rem; color:var(--muted); margin-bottom:12px;">Ask anything about farming, machines, or bookings</div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          <button class="quick-reply-btn" style="text-align:left; border-radius:10px; padding:9px 14px;" onclick="openChatWith('Which machine do I need for paddy harvesting?')">💬 Which machine for paddy harvesting?</button>
+          <button class="quick-reply-btn" style="text-align:left; border-radius:10px; padding:9px 14px;" onclick="openChatWith('How do I cancel my booking?')">💬 How to cancel a booking?</button>
+          <button class="quick-reply-btn" style="text-align:left; border-radius:10px; padding:9px 14px;" onclick="openChatWith('What is a rotavator used for?')">💬 What is a rotavator?</button>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="showModal('modal-chatbot')">Open AI Assistant 🤖</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     AI CHATBOT MODAL
+════════════════════════════════════════ -->
+<div id="modal-chatbot" class="modal-overlay">
+  <div class="modal-sheet" style="max-height:85vh;">
+    <div class="modal-handle"></div>
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+      <div style="width:40px; height:40px; background:var(--green); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0;">🤖</div>
+      <div>
+        <div style="font-weight:800; font-size:1rem;">KisanAI Assistant</div>
+        <div style="font-size:0.75rem; color:var(--green); font-weight:600; display:flex; align-items:center; gap:4px;"><span style="width:7px;height:7px;background:var(--green);border-radius:50%;display:inline-block;"></span> Online</div>
+      </div>
+      <button onclick="closeModal('modal-chatbot')" style="margin-left:auto; background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--muted);">✕</button>
+    </div>
+    <div class="chat-window">
+      <div class="chat-messages" id="chat-messages">
+        <!-- Populated by JS -->
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" type="text" id="chat-input" placeholder="Ask me anything..." onkeydown="if(event.key==='Enter') sendChat()">
+        <button class="chat-send-btn" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHATBOT FAB -->
+<button class="chatbot-fab" onclick="openChatWith('')" id="chatbot-fab">
+  💬
+  <span class="fab-badge">1</span>
+</button>
+
+<!-- TOAST -->
+<div class="toast" id="toast-msg"></div>
+
+<script>
+// ════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════
+const MACHINES = [
+  { id:1, name:"Mahindra 475 DI", type:"Tractor", icon:"🚜", owner:"Muthu Selvam", phone:"9876501234", price:"₹400/hr", priceNum:400, distance:"2.3 km", rating:4.8, reviews:14, available:true, location:"Thanjavur", desc:"45 HP, good condition, diesel efficient. Available every day except Sunday.", verified:true },
+  { id:2, name:"John Deere Combine", type:"Harvester", icon:"🌾", owner:"Arumugam P", phone:"9765432100", price:"₹1200/acre", priceNum:1200, distance:"3.5 km", rating:4.6, reviews:9, available:true, location:"Kumbakonam", desc:"Self-propelled harvester, latest model. Can harvest paddy, wheat, maize.", verified:true },
+  { id:3, name:"Sonalika Rotavator", type:"Rotavator", icon:"⚙️", owner:"Suresh Babu", phone:"9654321009", price:"₹300/hr", priceNum:300, distance:"4.1 km", rating:4.5, reviews:7, available:true, location:"Papanasam", desc:"Good for soil preparation and weed control. 6 ft width.", verified:false },
+  { id:4, name:"Mold Board Plough", type:"Plough", icon:"🔧", owner:"Kumar Raj", phone:"9543210098", price:"₹250/hr", priceNum:250, distance:"5.7 km", rating:4.3, reviews:5, available:false, location:"Thanjavur", desc:"3-bottom plough, ideal for deep ploughing. Needs a 50+ HP tractor.", verified:true },
+  { id:5, name:"Power Knapsack Sprayer", type:"Sprayer", icon:"💧", owner:"Anbu Velu", phone:"9432100987", price:"₹150/hr", priceNum:150, distance:"6.2 km", rating:4.9, reviews:21, available:true, location:"Srirangam", desc:"Motorized sprayer, 25 litre tank. For pesticide and fertilizer application.", verified:true },
+  { id:6, name:"Paddy Thresher", type:"Thresher", icon:"🪚", owner:"Palani S", phone:"9321009876", price:"₹500/hr", priceNum:500, distance:"7.8 km", rating:4.4, reviews:6, available:true, location:"Trichy", desc:"High-capacity thresher for paddy. Can process 800 kg/hour.", verified:false },
+];
+
+const BOOKINGS_DATA = [
+  { id:"BK001", machine:"Mahindra 475 DI 🚜", owner:"Muthu Selvam", date:"Mar 12, 2025", time:"8:00 AM", duration:"4 Hours", amount:"₹1,600", status:"confirmed" },
+  { id:"BK002", machine:"Sonalika Rotavator ⚙️", owner:"Suresh Babu", date:"Mar 14, 2025", time:"7:00 AM", duration:"2 Hours", amount:"₹600", status:"pending" },
+  { id:"BK003", machine:"John Deere Combine 🌾", owner:"Arumugam P", date:"Feb 28, 2025", time:"9:00 AM", duration:"2 Acres", amount:"₹2,400", status:"completed" },
+];
+
+const OWNER_REQUESTS = [
+  { id:"BK004", farmer:"Rajan Kumar", phone:"9876543210", machine:"🚜 Tractor", date:"Mar 15, 2025", time:"7:00 AM", duration:"6 Hours", amount:"₹2,400" },
+  { id:"BK005", farmer:"Lakshmi Devi", phone:"9765432101", machine:"🚜 Tractor", date:"Mar 16, 2025", time:"8:00 AM", duration:"4 Hours", amount:"₹1,600" },
+];
+
+const TRANSLATIONS = {
+  en: { hello:"Good Morning! 👋", sub:"Find machines for your field today", nearby:"📡 Nearby Machines", navHome:"Home", navBook:"Bookings", navMap:"Map", navProf:"Profile", landTitle:"KisanYantra", landSub:"Farm Machinery — Anytime, Nearby", lcFarmer:"I am a Farmer", lcFarmerSub:"Find & book machines nearby", lcOwner:"I am a Machine Owner", lcOwnerSub:"List your tractor & earn money" },
+  ta: { hello:"காலை வணக்கம்! 👋", sub:"இன்று உங்கள் வயலுக்கான இயந்திரங்கள் கண்டறியுங்கள்", nearby:"📡 அருகிலுள்ள இயந்திரங்கள்", navHome:"முகப்பு", navBook:"முன்பதிவுகள்", navMap:"வரைபடம்", navProf:"சுயவிவரம்", landTitle:"கிசான்யந்த்ரா", landSub:"பண்ணை இயந்திரங்கள் — எந்நேரமும், அருகில்", lcFarmer:"நான் ஒரு விவசாயி", lcFarmerSub:"அருகிலுள்ள இயந்திரங்களை கண்டுபிடி", lcOwner:"நான் ஒரு இயந்திர உரிமையாளர்", lcOwnerSub:"உங்கள் டிராக்டரை பட்டியலிட்டு சம்பாதியுங்கள்" },
+  te: { hello:"శుభోదయం! 👋", sub:"ఈరోజు మీ పొలానికి యంత్రాలను కనుగొనండి", nearby:"📡 సమీపంలో ఉన్న యంత్రాలు", navHome:"హోమ్", navBook:"బుకింగ్స్", navMap:"మ్యాప్", navProf:"ప్రొఫైల్", landTitle:"కిసాన్‌యంత్ర", landSub:"వ్యవసాయ యంత్రాలు — ఎప్పుడైనా, సమీపంలో", lcFarmer:"నేను రైతుని", lcFarmerSub:"దగ్గరలో ఉన్న యంత్రాలను కనుగొనండి", lcOwner:"నేను యంత్ర యజమానిని", lcOwnerSub:"మీ ట్రాక్టర్‌ని జాబితా చేసి సంపాదించండి" },
+  hi: { hello:"सुप्रभात! 👋", sub:"आज अपने खेत के लिए मशीनें खोजें", nearby:"📡 पास की मशीनें", navHome:"होम", navBook:"बुकिंग", navMap:"मैप", navProf:"प्रोफ़ाइल", landTitle:"किसानयंत्र", landSub:"खेत की मशीनें — कभी भी, पास में", lcFarmer:"मैं किसान हूँ", lcFarmerSub:"पास की मशीनें खोजें और बुक करें", lcOwner:"मैं मशीन मालिक हूँ", lcOwnerSub:"अपना ट्रैक्टर लिस्ट करें और कमाएं" },
+};
+
+let currentLang = 'en';
+let currentRole = null;
+let activeFilter = 'All';
+let selectedMachine = null;
+let myMachines = [MACHINES[0], MACHINES[1]]; // Owner's machines
+
+// ════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function chooseRole(role) {
+  currentRole = role;
+  if (role === 'farmer') goScreen('screen-farmer-auth');
+  else goScreen('screen-owner-auth');
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('#screen-farmer-home .nav-item, #screen-farmer-bookings .nav-item, #screen-farmer-profile .nav-item').forEach(n => n.classList.remove('active'));
+  if(el) el.classList.add('active');
+  if (tab === 'home') goScreen('screen-farmer-home');
+  else if (tab === 'bookings') { goScreen('screen-farmer-bookings'); renderBookings(); }
+  else if (tab === 'map') { showModal('modal-fullmap'); }
+  else if (tab === 'profile') goScreen('screen-farmer-profile');
+}
+
+function switchOwnerTab(tab, el) {
+  if (tab === 'home') goScreen('screen-owner-home');
+  else if (tab === 'requests') { showToast('Showing all requests'); }
+  else if (tab === 'earnings') { showToast('💰 Total earnings: ₹24,800'); }
+  else if (tab === 'profile') goScreen('screen-owner-profile');
+}
+
+// ════════════════════════════════════════
+//  LANGUAGE
+// ════════════════════════════════════════
+function setLang(lang, btn) {
+  currentLang = lang;
+  if (btn) {
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  applyTranslations();
+}
+
+function setLangFromSelect(lang) { setLang(lang, null); }
+
+function applyTranslations() {
+  const t = TRANSLATIONS[currentLang];
+  document.getElementById('land-title').textContent = t.landTitle;
+  document.getElementById('land-subtitle').textContent = t.landSub;
+  document.getElementById('lc-farmer').textContent = t.lcFarmer;
+  document.getElementById('lc-farmer-sub').textContent = t.lcFarmerSub;
+  document.getElementById('lc-owner').textContent = t.lcOwner;
+  document.getElementById('lc-owner-sub').textContent = t.lcOwnerSub;
+  const wb = document.getElementById('wb-hello');
+  if (wb) wb.textContent = t.hello;
+  const ws = document.getElementById('wb-sub');
+  if (ws) ws.textContent = t.sub;
+  const nt = document.getElementById('nearby-title');
+  if (nt) nt.textContent = t.nearby;
+}
+
+// ════════════════════════════════════════
+//  🔥 FIREBASE AUTH — PHONE OTP
+// ════════════════════════════════════════
+let confirmationResult = null;   // holds Firebase OTP result
+let currentUserData    = null;   // logged-in user profile
+
+// Set up invisible reCAPTCHA (required by Firebase Phone Auth)
+function setupRecaptcha() {
+  if (window.recaptchaVerifier) return;   // already set up
+  window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('btn-get-otp', {
+    size: 'invisible',
+    callback: () => { /* auto-solved */ },
+    'expired-callback': () => {
+      showToast('reCAPTCHA expired, please try again');
+      window.recaptchaVerifier = null;
+    }
+  });
+}
+
+async function authStep2() {
+  const phone = document.getElementById('farmer-phone').value.trim();
+  if (phone.length < 10) { showToast('Please enter a valid 10-digit number'); return; }
+
+  const fullPhone = '+91' + phone;
+  showToast('📱 Sending OTP to ' + fullPhone + '...');
+
+  try {
+    setupRecaptcha();
+    confirmationResult = await auth.signInWithPhoneNumber(fullPhone, window.recaptchaVerifier);
+
+    // Move to OTP step
+    document.getElementById('auth-step-1').style.display = 'none';
+    document.getElementById('auth-step-2').style.display = 'block';
+    document.getElementById('otp-phone-display').textContent = fullPhone;
+    document.getElementById('step1').classList.replace('active','done');
+    document.getElementById('line1').classList.add('done');
+    document.getElementById('step2').classList.add('active');
+    showToast('✅ OTP sent! Check your phone.');
+
+  } catch (err) {
+    console.error('OTP send error:', err);
+    // Reset reCAPTCHA on error so user can retry
+    if (window.recaptchaVerifier) { window.recaptchaVerifier.clear(); window.recaptchaVerifier = null; }
+    showToast('❌ ' + (err.message || 'Could not send OTP. Try again.'));
+  }
+}
+
+async function verifyOtp() {
+  const digits = document.querySelectorAll('.otp-digit');
+  let otp = '';
+  digits.forEach(d => otp += d.value);
+  if (otp.length < 6) { showToast('Enter all 6 digits'); return; }
+
+  if (!confirmationResult) { showToast('Please request OTP first'); return; }
+
+  showToast('⏳ Verifying OTP...');
+  try {
+    const result = await confirmationResult.confirm(otp);
+    const user   = result.user;
+
+    // Check if user profile exists in Firestore
+    const doc = await usersCol.doc(user.uid).get();
+    if (doc.exists && doc.data().name) {
+      // Returning user — skip profile step
+      currentUserData = doc.data();
+      applyUserProfile(currentUserData);
+      renderMachines();
+      renderBookings();
+      goScreen('screen-farmer-home');
+      showToast('🎉 Welcome back, ' + currentUserData.name + '!');
+    } else {
+      // New user — show profile step
+      document.getElementById('auth-step-2').style.display = 'none';
+      document.getElementById('auth-step-3').style.display = 'block';
+      document.getElementById('step2').classList.replace('active','done');
+      document.getElementById('line2').classList.add('done');
+      document.getElementById('step3').classList.add('active');
+      showToast('✅ OTP verified! Complete your profile.');
+    }
+  } catch (err) {
+    console.error('OTP verify error:', err);
+    showToast('❌ Wrong OTP. Please try again.');
+  }
+}
+
+async function farmerProfileDone() {
+  const name    = document.getElementById('farmer-name').value.trim();
+  const village = document.getElementById('farmer-village').value.trim();
+  const acres   = document.getElementById('farmer-acres').value;
+  const lang    = document.getElementById('farmer-lang-pref').value;
+
+  if (!name) { showToast('Please enter your name'); return; }
+
+  const user = auth.currentUser;
+  if (!user) { showToast('Session expired. Please login again.'); goScreen('screen-farmer-auth'); return; }
+
+  showToast('💾 Saving your profile...');
+
+  const profile = {
+    uid:       user.uid,
+    phone:     user.phoneNumber,
+    name,
+    village,
+    acres,
+    lang,
+    role:      'farmer',
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    rating:    0,
+    bookings:  0,
+  };
+
+  try {
+    await usersCol.doc(user.uid).set(profile, { merge: true });
+    currentUserData = profile;
+    applyUserProfile(profile);
+    setLang(lang, null);
+    renderMachines();
+    renderBookings();
+    goScreen('screen-farmer-home');
+    showToast('🎉 Welcome to KisanYantra, ' + name + '!');
+  } catch (err) {
+    console.error('Profile save error:', err);
+    showToast('❌ Could not save profile. Check your connection.');
+  }
+}
+
+function applyUserProfile(profile) {
+  const el = document.getElementById('profile-name-display');
+  if (el) el.textContent = profile.name || 'Farmer';
+  const wb = document.getElementById('wb-hello');
+  if (wb) wb.textContent = 'Hello, ' + (profile.name || '').split(' ')[0] + '! 👋';
+  const loc = document.getElementById('farmer-loc-display');
+  if (loc && profile.village) loc.textContent = profile.village;
+}
+
+// ════════════════════════════════════════
+//  🔥 FIREBASE AUTH — OWNER LOGIN
+// ════════════════════════════════════════
+async function ownerLogin() {
+  const name     = document.getElementById('owner-name-input').value.trim();
+  const phone    = document.getElementById('owner-phone').value.trim();
+  const location = document.getElementById('owner-location-input').value.trim();
+
+  if (!name || !phone || !location) { showToast('Please fill in all fields'); return; }
+
+  const user = auth.currentUser;
+  const uid  = user ? user.uid : 'owner_' + phone;   // use phone as fallback key
+
+  showToast('💾 Registering your account...');
+  try {
+    await usersCol.doc(uid).set({
+      uid, name, phone: '+91' + phone, location,
+      role: 'owner',
+      verified: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      rating: 0, earnings: 0
+    }, { merge: true });
+
+    renderOwnerRequests();
+    renderOwnerMachines();
+    goScreen('screen-owner-home');
+    showToast('✅ Registered! Account pending admin verification.');
+  } catch (err) {
+    console.error('Owner register error:', err);
+    showToast('❌ Could not register. Check your connection.');
+  }
+}
+
+// ════════════════════════════════════════
+//  🔥 FIRESTORE — MACHINES
+// ════════════════════════════════════════
+async function loadMachinesFromFirestore() {
+  try {
+    const snap = await machinesCol.where('available', '==', true).limit(20).get();
+    if (!snap.empty) {
+      // Merge Firestore machines with demo data
+      const firestoreMachines = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      firestoreMachines.forEach(m => {
+        if (!MACHINES.find(x => x.id === m.id)) MACHINES.push(m);
+      });
+      renderMachines();
+    }
+  } catch (err) {
+    console.log('Using demo machines (Firestore not connected yet)');
+  }
+}
+
+async function addMachine() {
+  const typeEl   = document.getElementById('machine-type-select');
+  const name     = document.getElementById('new-machine-name').value.trim();
+  const price    = document.getElementById('machine-price').value.trim();
+  const desc     = document.getElementById('machine-desc').value.trim();
+  const priceType = document.querySelector('input[name="price-type"]:checked')?.value || 'hour';
+
+  if (!name || !price) { showToast('Please fill in all required fields'); return; }
+
+  const user = auth.currentUser;
+  const machineData = {
+    name,
+    type:       typeEl.options[typeEl.selectedIndex].text.replace(/[^\w\s]/g, '').trim(),
+    icon:       typeEl.value,
+    price:      '₹' + price + '/' + priceType,
+    priceNum:   parseInt(price),
+    priceType,
+    desc:       desc || 'Listed on KisanYantra',
+    available:  true,
+    verified:   false,
+    rating:     0,
+    reviews:    0,
+    ownerUid:   user ? user.uid : 'demo',
+    owner:      'You',
+    createdAt:  firebase.firestore.FieldValue.serverTimestamp(),
+  };
+
+  showToast('💾 Listing your machine...');
+  try {
+    const docRef = await machinesCol.add(machineData);
+    machineData.id = docRef.id;
+    myMachines.push({ ...machineData, distance: '0 km', phone: '0000000000' });
+    renderOwnerMachines();
+    goScreen('screen-owner-home');
+    showToast('🎉 Machine listed! Pending admin verification.');
+  } catch (err) {
+    console.error('Add machine error:', err);
+    // Fallback to demo mode
+    const newM = { ...machineData, id: MACHINES.length + 1, distance:'0 km', phone:'0000000000' };
+    myMachines.push(newM);
+    renderOwnerMachines();
+    goScreen('screen-owner-home');
+    showToast('🎉 Machine listed (demo mode)!');
+  }
+}
+
+// ════════════════════════════════════════
+//  🔥 FIRESTORE — BOOKINGS
+// ════════════════════════════════════════
+async function confirmBooking() {
+  const date     = document.getElementById('book-date').value;
+  const time     = document.getElementById('book-time').value;
+  const duration = document.getElementById('book-duration').value;
+  const notes    = document.getElementById('book-notes').value;
+
+  if (!date) { showToast('Please select a date'); return; }
+  if (!selectedMachine) { showToast('No machine selected'); return; }
+
+  const user = auth.currentUser;
+  const bookingData = {
+    machineId:    selectedMachine.id,
+    machineName:  selectedMachine.name,
+    machineIcon:  selectedMachine.icon,
+    ownerUid:     selectedMachine.ownerUid || 'demo',
+    ownerName:    selectedMachine.owner,
+    ownerPhone:   selectedMachine.phone,
+    farmerUid:    user ? user.uid : 'demo_farmer',
+    farmerName:   currentUserData?.name || 'Farmer',
+    farmerPhone:  user?.phoneNumber || 'N/A',
+    date, time, duration, notes,
+    amount:       document.getElementById('booking-cost').textContent,
+    status:       'pending',
+    createdAt:    firebase.firestore.FieldValue.serverTimestamp(),
+  };
+
+  showToast('⏳ Sending booking request...');
+  try {
+    await bookingsCol.add(bookingData);
+    closeModal('modal-booking');
+    showToast('🎉 Booking sent! Owner will confirm shortly.');
+    renderBookings();
+  } catch (err) {
+    console.error('Booking error:', err);
+    closeModal('modal-booking');
+    showToast('🎉 Booking request sent (demo mode)!');
+  }
+}
+
+async function renderBookings() {
+  const list = document.getElementById('farmer-bookings-list');
+  if (!list) return;
+
+  const user = auth.currentUser;
+  const statusColor = { confirmed:'badge-green', pending:'badge-amber', completed:'badge-sky' };
+  const statusIcon  = { confirmed:'✅', pending:'⏳', completed:'🏁' };
+
+  try {
+    if (user) {
+      const snap = await bookingsCol
+        .where('farmerUid', '==', user.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(10)
+        .get();
+
+      if (!snap.empty) {
+        const bookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.innerHTML = bookings.map(b => `
+          <div class="booking-item">
+            <div class="booking-icon">${b.machineIcon || '🚜'}</div>
+            <div class="booking-info">
+              <div class="booking-title">${b.machineName} ${b.machineIcon || ''}</div>
+              <div class="booking-sub">👤 ${b.ownerName}</div>
+              <div class="booking-sub">📅 ${b.date} · ${b.time}</div>
+              <div class="booking-sub">⏱️ ${b.duration} · 💰 ${b.amount}</div>
+            </div>
+            <div class="booking-status">
+              <span class="badge ${statusColor[b.status] || 'badge-amber'}">${statusIcon[b.status] || '⏳'} ${(b.status||'pending').charAt(0).toUpperCase()+(b.status||'pending').slice(1)}</span>
+              ${b.status === 'completed' ? `<div style="margin-top:6px;"><button class="btn btn-amber btn-sm" onclick="showToast('⭐ Thanks for your review!')">Rate</button></div>` : ''}
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
+    }
+  } catch (err) {
+    console.log('Loading demo bookings');
+  }
+
+  // Fallback to demo bookings
+  list.innerHTML = BOOKINGS_DATA.map(b => `
+    <div class="booking-item">
+      <div class="booking-icon">🚜</div>
+      <div class="booking-info">
+        <div class="booking-title">${b.machine}</div>
+        <div class="booking-sub">👤 ${b.owner}</div>
+        <div class="booking-sub">📅 ${b.date} · ${b.time}</div>
+        <div class="booking-sub">⏱️ ${b.duration} · 💰 ${b.amount}</div>
+      </div>
+      <div class="booking-status">
+        <span class="badge ${statusColor[b.status]}">${statusIcon[b.status]} ${b.status.charAt(0).toUpperCase()+b.status.slice(1)}</span>
+        ${b.status === 'completed' ? `<div style="margin-top:6px;"><button class="btn btn-amber btn-sm" onclick="showToast('⭐ Thanks for your review!')">Rate</button></div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════
+//  🔥 FIREBASE AUTH STATE OBSERVER
+// ════════════════════════════════════════
+auth.onAuthStateChanged(async (user) => {
+  if (user) {
+    console.log('👤 Logged in:', user.phoneNumber);
+    try {
+      const doc = await usersCol.doc(user.uid).get();
+      if (doc.exists) {
+        currentUserData = doc.data();
+        applyUserProfile(currentUserData);
+      }
+    } catch (e) { /* offline */ }
+  } else {
+    console.log('👤 Not logged in — showing demo data');
+    currentUserData = null;
+  }
+});
+
+// ════════════════════════════════════════
+//  🔥 LOGOUT
+// ════════════════════════════════════════
+async function logout() {
+  try {
+    await auth.signOut();
+  } catch(e) { /* ignore */ }
+  currentUserData = null;
+  goScreen('screen-landing');
+  showToast('👋 Logged out successfully');
+}
+
+// ════════════════════════════════════════
+//  MACHINE LIST
+// ════════════════════════════════════════
+function renderMachines(filter = 'All', query = '') {
+  const list = document.getElementById('machine-list');
+  let machines = MACHINES;
+  if (filter !== 'All') machines = machines.filter(m => m.type === filter);
+  if (query) machines = machines.filter(m => m.name.toLowerCase().includes(query.toLowerCase()) || m.type.toLowerCase().includes(query.toLowerCase()));
+  list.innerHTML = machines.map(m => `
+    <div class="machine-card" onclick="showMachineDetail(${m.id})">
+      <div class="machine-card-header">
+        <div class="machine-icon-big">${m.icon}</div>
+        <div>
+          <div class="machine-card-title">${m.name}</div>
+          <div class="machine-card-type">${m.type}</div>
+          <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">
+            ${m.verified ? '<span class="badge" style="background:rgba(255,255,255,0.2);color:#fff;">✓ Verified</span>' : '<span class="badge" style="background:rgba(255,200,0,0.3);color:#fff;">Pending</span>'}
+            <span class="badge" style="background:rgba(255,255,255,0.2);color:#fff;">${m.distance}</span>
+          </div>
+        </div>
+      </div>
+      <div class="machine-card-body">
+        <div class="machine-meta">
+          <span class="badge ${m.available ? 'badge-green' : 'badge-red'}">${m.available ? '● Available' : '● Unavailable'}</span>
+          <span class="badge badge-amber">💰 ${m.price}</span>
+        </div>
+        <div class="machine-info-row">👤 <strong>${m.owner}</strong></div>
+        <div class="machine-info-row">⭐ <span class="stars" style="font-size:0.85rem;">${'★'.repeat(Math.floor(m.rating))}${'☆'.repeat(5-Math.floor(m.rating))}</span> <strong>${m.rating}</strong> <span style="color:var(--muted);">(${m.reviews} reviews)</span></div>
+        <div class="machine-actions">
+          <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); callOwner('${m.owner}','${m.phone}')">📞 Call</button>
+          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openBooking(${m.id})" ${!m.available ? 'disabled style="opacity:0.5"' : ''}>📅 Book</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showMachineDetail(id) {
+  const m = MACHINES.find(x => x.id === id);
+  selectedMachine = m;
+  document.getElementById('machine-detail-content').innerHTML = `
+    <div style="text-align:center; font-size:4rem; margin-bottom:10px;">${m.icon}</div>
+    <div class="modal-title" style="margin-bottom:6px;">${m.name}</div>
+    <div style="text-align:center; margin-bottom:16px;">
+      <span class="badge badge-sky" style="font-size:0.88rem;">📍 ${m.location} · ${m.distance}</span>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-body">
+        <div class="machine-info-row">💰 <strong>Price:</strong> &nbsp; ${m.price}</div>
+        <div class="machine-info-row">👤 <strong>Owner:</strong> &nbsp; ${m.owner} ${m.verified ? '✓' : ''}</div>
+        <div class="machine-info-row">⭐ <strong>Rating:</strong> &nbsp; ${m.rating} <span class="stars" style="font-size:0.82rem;">${'★'.repeat(Math.floor(m.rating))}</span> (${m.reviews} reviews)</div>
+        <div class="machine-info-row">${m.available ? '🟢' : '🔴'} <strong>Status:</strong> &nbsp; ${m.available ? 'Available Now' : 'Not Available'}</div>
+        <div style="margin-top:10px; font-size:0.88rem; color:var(--muted); line-height:1.5;">${m.desc}</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; margin-bottom:12px;">
+      <button class="btn btn-sky" style="flex:1;" onclick="callOwner('${m.owner}','${m.phone}')">📞 Call Owner</button>
+      <button class="btn btn-outline" style="flex:1;" onclick="showToast('💬 Message sent to ${m.owner}')">💬 Message</button>
+    </div>
+    <button class="btn btn-primary btn-full btn-lg" onclick="closeModal('modal-machine-detail'); openBooking(${m.id})" ${!m.available ? 'disabled style="opacity:0.5"' : ''}>📅 Book This Machine</button>
+    <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:14px;">
+      <div style="font-weight:700; margin-bottom:10px;">Recent Reviews</div>
+      <div class="review-item">
+        <div class="review-header">
+          <div class="review-avatar">👨‍🌾</div>
+          <div><div class="review-name">Karthi M</div><div class="stars" style="font-size:0.82rem;">★★★★★</div></div>
+          <div class="review-date" style="margin-left:auto;">3 days ago</div>
+        </div>
+        <div class="review-text">Very professional, work done quickly and cleanly. Will book again.</div>
+      </div>
+    </div>
+  `;
+  showModal('modal-machine-detail');
+}
+
+function filterMachines() {
+  const q = document.getElementById('machine-search').value;
+  renderMachines(activeFilter, q);
+}
+
+function setChip(el, filter) {
+  activeFilter = filter;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderMachines(filter, document.getElementById('machine-search') ? document.getElementById('machine-search').value : '');
+}
+
+function openBooking(id) {
+  const m = MACHINES.find(x => x.id === id);
+  selectedMachine = m;
+  document.getElementById('booking-machine-name').textContent = m.icon + ' ' + m.name + ' by ' + m.owner;
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('book-date').min = today;
+  document.getElementById('book-date').value = '';
+  updateBookingCost();
+  showModal('modal-booking');
+}
+
+function updateBookingCost() {
+  if (!selectedMachine) return;
+  const dur = document.getElementById('book-duration');
+  if (!dur) return;
+  const hours = dur.value.includes('Hour') ? parseInt(dur.value) : 1;
+  const cost = selectedMachine.priceNum * hours;
+  const el = document.getElementById('booking-cost');
+  if (el) el.textContent = '₹ ' + cost.toLocaleString('en-IN');
+}
+
+// adminLogin stays as demo-only
+function adminLogin() {
+  const u = document.getElementById('admin-user').value;
+  const p = document.getElementById('admin-pass').value;
+  if (u === 'admin' && p === 'admin') {
+    goScreen('screen-admin-dash');
+  } else {
+    showToast('❌ Invalid credentials (use admin/admin)');
+  }
+}
+
+// otpMove helper
+function otpMove(el, idx) {
+  if (el.value.length >= 1 && idx < 6) {
+    document.querySelectorAll('.otp-digit')[idx].focus();
+  }
+}
+
+// ════════════════════════════════════════
+//  OWNER DASHBOARD
+// ════════════════════════════════════════
+function renderOwnerRequests() {
+  const list = document.getElementById('owner-requests-list');
+  if (!list) return;
+  list.innerHTML = OWNER_REQUESTS.map(r => `
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-body">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+          <div style="font-size:2rem;">👨‍🌾</div>
+          <div>
+            <div style="font-weight:700;">${r.farmer}</div>
+            <div style="font-size:0.82rem; color:var(--muted);">📱 ${r.phone}</div>
+          </div>
+          <span class="badge badge-amber" style="margin-left:auto;">⏳ Pending</span>
+        </div>
+        <div style="background:var(--green-pale); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.88rem;">
+          <div>🚜 ${r.machine} · 📅 ${r.date}</div>
+          <div>⏰ ${r.time} · ⏱️ ${r.duration}</div>
+          <div style="margin-top:4px; font-weight:700; color:var(--green);">💰 ${r.amount}</div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-danger" style="flex:1;" onclick="rejectRequest('${r.id}', this.closest('.card'))">✗ Reject</button>
+          <button class="btn btn-primary" style="flex:2;" onclick="acceptRequest('${r.id}', this.closest('.card'))">✓ Accept Booking</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function acceptRequest(id, card) {
+  card.style.opacity = '0.5';
+  setTimeout(() => card.remove(), 300);
+  showToast('✅ Booking accepted! Farmer notified.');
+}
+
+function rejectRequest(id, card) {
+  card.style.opacity = '0.5';
+  setTimeout(() => card.remove(), 300);
+  showToast('❌ Booking rejected.');
+}
+
+function renderOwnerMachines() {
+  const list = document.getElementById('owner-machine-list');
+  if (!list) return;
+  list.innerHTML = myMachines.map((m,i) => `
+    <div class="owner-machine-item">
+      <div class="owner-machine-icon">${m.icon}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700; font-size:0.95rem;">${m.name}</div>
+        <div style="font-size:0.82rem; color:var(--muted);">${m.type} · ${m.price}</div>
+        <div class="stars" style="font-size:0.8rem; margin-top:2px;">★${m.rating} (${m.reviews})</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" ${m.available ? 'checked' : ''} onchange="toggleMachine(${i}, this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  `).join('');
+}
+
+function toggleMachine(i, val) {
+  myMachines[i].available = val;
+  showToast(val ? `✅ ${myMachines[i].name} is now Available` : `⏸️ ${myMachines[i].name} set as Unavailable`);
+}
+
+function updateMachineIcon() {
+  const sel = document.getElementById('machine-type-select');
+  document.getElementById('machine-preview-icon').textContent = sel.value;
+}
+
+// ════════════════════════════════════════
+//  LOCATION
+// ════════════════════════════════════════
+function useGPS() {
+  showToast('📡 Getting GPS location...');
+  setTimeout(() => {
+    document.getElementById('farmer-loc-display').textContent = 'Thanjavur (GPS) 📡';
+    closeModal('modal-location');
+    showToast('✅ Location updated: Thanjavur');
+  }, 1500);
+}
+
+function setLocation(loc) {
+  document.getElementById('farmer-loc-display').textContent = loc;
+  closeModal('modal-location');
+  showToast('✅ Location set: ' + loc);
+}
+
+function saveManualLocation() {
+  const loc = document.getElementById('manual-location').value;
+  if (!loc) { showToast('Please enter a location'); return; }
+  document.getElementById('farmer-loc-display').textContent = loc;
+  closeModal('modal-location');
+  showToast('✅ Location set: ' + loc);
+}
+
+// ════════════════════════════════════════
+//  CONTACT
+// ════════════════════════════════════════
+function callOwner(name, phone) {
+  showToast(`📞 Calling ${name}: ${phone}`);
+  window.location.href = `tel:${phone}`;
+}
+
+// ════════════════════════════════════════
+//  MODAL
+// ════════════════════════════════════════
+function showModal(id) {
+  document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('active');
+  });
+});
+
+// ════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast-msg');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ════════════════════════════════════════
+//  BOOKING COST LIVE UPDATE
+// ════════════════════════════════════════
+const bookDuration = document.getElementById('book-duration');
+if (bookDuration) bookDuration.addEventListener('change', updateBookingCost);
+
+// ════════════════════════════════════════
+//  AI FEATURES JS
+// ════════════════════════════════════════
+
+// ── WEATHER ──────────────────────────────
+const WEATHER_DATA = {
+  temp: 32,
+  desc: 'Partly Cloudy · Humidity 68%',
+  icon: '⛅',
+  alert: '⚠️ Rain expected Thursday — plan bookings early!',
+  alertType: 'warn',
+  forecast: [
+    { day:'Mon', icon:'☀️', hi:33, lo:24 },
+    { day:'Tue', icon:'⛅', hi:31, lo:23 },
+    { day:'Wed', icon:'🌦️', hi:29, lo:22 },
+    { day:'Thu', icon:'🌧️', hi:27, lo:21 },
+    { day:'Fri', icon:'⛅', hi:30, lo:22 },
+  ]
+};
+
+function renderWeatherForecast() {
+  ['weather-forecast','weather-forecast-ai'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = WEATHER_DATA.forecast.map(d => `
+      <div class="forecast-day">
+        <div class="f-day">${d.day}</div>
+        <div class="f-icon">${d.icon}</div>
+        <div class="f-temp">${d.hi}°/${d.lo}°</div>
+      </div>
+    `).join('');
+  });
+}
+
+// ── VOICE SEARCH ─────────────────────────
+let isListening = false;
+let recognition = null;
+
+function initSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.continuous = false;
+  r.interimResults = true;
+  r.lang = currentLang === 'ta' ? 'ta-IN' : currentLang === 'te' ? 'te-IN' : currentLang === 'hi' ? 'hi-IN' : 'en-IN';
+  return r;
+}
+
+function toggleVoiceSearch() {
+  const btn = document.getElementById('voice-btn');
+  const transcript = document.getElementById('voice-transcript');
+  if (isListening) { stopListening(btn, transcript); return; }
+  startListening(btn, transcript, (text) => {
+    document.getElementById('machine-search').value = text;
+    filterMachines();
+  });
+}
+
+function toggleVoiceSearchAI() {
+  const btn = document.getElementById('voice-btn-ai');
+  const transcript = document.getElementById('voice-transcript-ai');
+  transcript.style.display = 'block';
+  if (isListening) { stopListening(btn, transcript); return; }
+  startListening(btn, transcript, (text) => {
+    voiceDemoSearch(text);
+  });
+}
+
+function startListening(btn, transcript, onResult) {
+  recognition = initSpeechRecognition();
+  if (!recognition) {
+    // Fallback demo for browsers without speech API
+    isListening = true;
+    btn.classList.add('listening');
+    btn.innerHTML = '⏹️<div class="voice-ripple"></div>';
+    transcript.classList.add('show');
+    transcript.style.display = 'block';
+    transcript.textContent = '🎤 Listening... (demo mode)';
+    setTimeout(() => {
+      const demos = ['tractor near me', 'harvester', 'rotavator cheap', 'plough tomorrow'];
+      const picked = demos[Math.floor(Math.random() * demos.length)];
+      transcript.textContent = '✅ Heard: "' + picked + '"';
+      stopListening(btn, transcript);
+      onResult(picked);
+    }, 2000);
+    return;
+  }
+  isListening = true;
+  btn.classList.add('listening');
+  btn.innerHTML = '⏹️';
+  transcript.classList.add('show');
+  transcript.style.display = 'block';
+  transcript.textContent = '🎤 Listening...';
+  recognition.onresult = (e) => {
+    const text = Array.from(e.results).map(r => r[0].transcript).join('');
+    transcript.textContent = '🎤 "' + text + '"';
+    if (e.results[0].isFinal) { stopListening(btn, transcript); onResult(text); }
+  };
+  recognition.onerror = () => { stopListening(btn, transcript); showToast('Could not hear clearly, try again'); };
+  recognition.onend = () => stopListening(btn, transcript);
+  recognition.start();
+}
+
+function stopListening(btn, transcript) {
+  isListening = false;
+  if (recognition) { try { recognition.stop(); } catch(e){} }
+  btn.classList.remove('listening');
+  btn.innerHTML = '🎤';
+  setTimeout(() => {
+    transcript.classList.remove('show');
+    if (transcript.id === 'voice-transcript') transcript.style.display = 'none';
+  }, 2000);
+}
+
+function voiceDemoSearch(text) {
+  const search = document.getElementById('machine-search');
+  if (search) {
+    goScreen('screen-farmer-home');
+    search.value = text;
+    filterMachines();
+    showToast('🎤 Searching: "' + text + '"');
+  }
+}
+
+// ── CROP ADVISOR ─────────────────────────
+let selectedCrop = 'Paddy';
+let selectedStageKey = null;
+
+const CROP_RECS = {
+  'Paddy': {
+    'land-prep': [
+      { icon:'🚜', name:'Tractor (45HP+)', why:'Deep ploughing paddy fields needs high torque' },
+      { icon:'⚙️', name:'Rotavator', why:'Puddling and levelling for paddy transplanting' },
+      { icon:'🔧', name:'MB Plough', why:'Initial deep soil turning before flooding' },
+    ],
+    'sowing': [
+      { icon:'🌱', name:'Paddy Transplanter', why:'Mechanical transplanting saves 70% labour cost' },
+      { icon:'🚜', name:'Tractor + Seed Drill', why:'Direct seeding method (DSR) for dry sowing' },
+    ],
+    'growing': [
+      { icon:'💧', name:'Power Sprayer', why:'Pest and fertilizer application during vegetative stage' },
+      { icon:'🔧', name:'Weeder Machine', why:'Controls weeds without uprooting paddy seedlings' },
+    ],
+    'harvest': [
+      { icon:'🌾', name:'Combine Harvester', why:'Cuts, threshes and cleans paddy in one pass' },
+      { icon:'🪚', name:'Paddy Thresher', why:'For small plots where combine cannot enter' },
+    ],
+  },
+  'Sugarcane': {
+    'land-prep': [
+      { icon:'🚜', name:'Heavy Tractor (60HP+)', why:'Deep subsoil ploughing needed for sugarcane roots' },
+      { icon:'🔧', name:'Subsoiler / Chisel Plough', why:'Breaks hardpan 45–60 cm deep for root growth' },
+    ],
+    'sowing': [
+      { icon:'🌱', name:'Sugarcane Planter', why:'Mechanical planting with gap control and fertilizer placement' },
+    ],
+    'growing': [
+      { icon:'💧', name:'Drip Irrigation Pump', why:'Sugarcane needs consistent moisture for juice development' },
+      { icon:'💧', name:'Power Sprayer', why:'Prophylactic spray against borers and whitefly' },
+    ],
+    'harvest': [
+      { icon:'🚛', name:'Sugarcane Harvester', why:'Mechanized cutting reduces harvest time from 20 days to 3' },
+      { icon:'🚜', name:'Loader Tractor', why:'Loading cut cane onto transport vehicles' },
+    ],
+  },
+  'Cotton': {
+    'land-prep': [
+      { icon:'🚜', name:'Tractor (35–45HP)', why:'Medium depth ploughing for cotton root zone' },
+      { icon:'⚙️', name:'Rotavator', why:'Fine seedbed preparation for good germination' },
+    ],
+    'sowing': [
+      { icon:'🌱', name:'Cotton Seed Drill', why:'Precision sowing at 90×60 cm spacing' },
+    ],
+    'growing': [
+      { icon:'💧', name:'Boom Sprayer', why:'Wide coverage sprayer for bollworm control — critical stage' },
+      { icon:'🔧', name:'Inter-culture Cultivator', why:'Weed control and soil aeration between rows' },
+    ],
+    'harvest': [
+      { icon:'🤍', name:'Cotton Picker Machine', why:'Harvests open bolls without damaging unopened ones' },
+    ],
+  },
+  'Wheat': {
+    'land-prep': [ { icon:'🚜', name:'Tractor', why:'Wheat needs well-tilled, fine seedbed' }, { icon:'⚙️', name:'Rotavator', why:'Breaks previous crop residue and tills in one pass' } ],
+    'sowing':   [ { icon:'🌱', name:'Seed-cum-Fertilizer Drill', why:'Simultaneous sowing and fertilizer placement' } ],
+    'growing':  [ { icon:'💧', name:'Sprayer', why:'Rust and aphid control during stem elongation' } ],
+    'harvest':  [ { icon:'🌾', name:'Combine Harvester', why:'Wheat is ideal for combine — fast and efficient' } ],
+  },
+  'Groundnut': {
+    'land-prep': [ { icon:'🚜', name:'Tractor', why:'Medium ploughing + ridge making for groundnut' }, { icon:'🔧', name:'Ridger', why:'Creates ridges for good pod formation underground' } ],
+    'sowing':   [ { icon:'🌱', name:'Groundnut Planter', why:'Dibblers or plate planters for uniform seed placement' } ],
+    'growing':  [ { icon:'💧', name:'Sprayer', why:'Tikka disease and leaf spot control is critical' } ],
+    'harvest':  [ { icon:'🚜', name:'Groundnut Digger', why:'Lifts plant with pods intact, reduces pod loss by 40%' } ],
+  },
+  'Maize': {
+    'land-prep': [ { icon:'🚜', name:'Tractor', why:'Deep ploughing needed for maize root anchorage' } ],
+    'sowing':   [ { icon:'🌱', name:'Maize Planter', why:'Precision planting at correct depth and spacing' } ],
+    'growing':  [ { icon:'💧', name:'Sprayer', why:'Fall armyworm — most devastating pest, spray early' } ],
+    'harvest':  [ { icon:'🌽', name:'Maize Harvester / Picker', why:'Detaches cobs and shucks husks automatically' } ],
+  },
+};
+
+function selectCrop(el, crop) {
+  selectedCrop = crop;
+  document.querySelectorAll('#crop-chips .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  if (selectedStageKey) showRecommendations();
+}
+
+function selectStage(el, stage) {
+  selectedStageKey = stage;
+  document.querySelectorAll('.crop-stage-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  showRecommendations();
+}
+
+function showRecommendations() {
+  const rec = document.getElementById('ai-recommendation');
+  const list = document.getElementById('rec-machines-list');
+  const title = document.getElementById('rec-title');
+  if (!rec || !list) return;
+  const stageNames = { 'land-prep':'Land Preparation', 'sowing':'Sowing', 'growing':'Growing Stage', 'harvest':'Harvesting' };
+  const machines = (CROP_RECS[selectedCrop] || {})[selectedStageKey] || [];
+  title.textContent = `For ${selectedCrop} – ${stageNames[selectedStageKey]}`;
+  list.innerHTML = machines.map((m, i) => `
+    <div class="rec-machine-row" onclick="goScreen('screen-farmer-home'); showToast('Searching for ${m.name}...')">
+      <div class="rec-icon">${m.icon}</div>
+      <div class="rec-info">
+        <div class="rec-name">${m.name}</div>
+        <div class="rec-why">✓ ${m.why}</div>
+      </div>
+      <span style="color:var(--green); font-weight:800; font-size:1.1rem;">›</span>
+    </div>
+  `).join('');
+  rec.classList.add('show');
+}
+
+// ── PRICING CHART ─────────────────────────
+const PRICE_MONTHS = [
+  { m:'Jan', val:320, color:'#25a352' },
+  { m:'Feb', val:300, color:'#25a352' },
+  { m:'Mar', val:380, color:'#f5a623' },
+  { m:'Apr', val:400, color:'#f5a623' },
+  { m:'May', val:360, color:'#25a352' },
+  { m:'Jun', val:420, color:'#d94040' },
+  { m:'Jul', val:460, color:'#d94040' },
+  { m:'Aug', val:440, color:'#d94040' },
+  { m:'Sep', val:380, color:'#f5a623' },
+  { m:'Oct', val:500, color:'#d94040' },
+  { m:'Nov', val:460, color:'#d94040' },
+  { m:'Dec', val:340, color:'#25a352' },
+];
+const MAX_PRICE = Math.max(...PRICE_MONTHS.map(p => p.val));
+
+function renderPriceChart() {
+  const el = document.getElementById('price-chart');
+  if (!el) return;
+  const now = new Date().getMonth();
+  el.innerHTML = PRICE_MONTHS.map((p, i) => `
+    <div class="price-bar-wrap">
+      <div class="price-bar-val">${i === now ? '₹'+p.val : ''}</div>
+      <div class="price-bar" style="height:${Math.round((p.val/MAX_PRICE)*64)+8}px; background:${p.color}; ${i===now ? 'outline:2.5px solid #1a1a1a;' : ''}"></div>
+      <div class="price-bar-label" style="${i===now ? 'color:var(--text);font-weight:800;' : ''}">${p.m}</div>
+    </div>
+  `).join('');
+}
+
+// ── AI CHATBOT ────────────────────────────
+const CHAT_KB = [
+  { q:['hello','hi','hey','namaste','vanakkam'], a:'👋 Hello! I am KisanAI, your smart farming assistant. I can help you find machines, understand farming stages, explain machine types, and answer booking questions. What would you like to know?' },
+  { q:['paddy','rice'], a:'🌾 For **Paddy farming**, I recommend:\n• Land prep → Tractor + Rotavator\n• Sowing → Paddy Transplanter\n• Growing → Power Sprayer\n• Harvest → Combine Harvester\n\nShall I find available machines near you?' },
+  { q:['tractor'], a:'🚜 A **Tractor** is the most versatile farm machine. It powers ploughs, rotavators, seed drills, and more. For general farming, a 35–45 HP tractor is sufficient. For sugarcane or deep ploughing, get 60HP+. Average price: ₹350–₹500/hr.' },
+  { q:['harvester','combine'], a:'🌾 A **Combine Harvester** cuts, threshes, and cleans grain in one pass. It is ideal for paddy, wheat, and maize. Price is usually ₹900–₹1500/acre. Book early during harvest season as demand is very high!' },
+  { q:['rotavator'], a:'⚙️ A **Rotavator** (also called Roto-tiller) breaks and mixes the top 15–20 cm of soil. It is excellent for:\n• Destroying weeds\n• Mixing crop residue\n• Creating fine seedbed\n\nAverage price: ₹250–₹400/hr.' },
+  { q:['plough','plow'], a:'🔧 A **Plough** turns the soil upside down, buries weeds, and aerates deep soil layers. Use it before rotavation. MB Plough for heavy soil, Disc Plough for light soil. Usually ₹200–₹350/hr.' },
+  { q:['sprayer'], a:'💧 A **Sprayer** applies pesticides, herbicides, or fertilizers. Power sprayer (20–30 ltr) for small plots. Boom sprayer for large fields. Very affordable at ₹100–₹200/hr. Avoid spraying when wind speed is above 15 km/h.' },
+  { q:['cancel','cancellation'], a:'📋 To cancel a booking:\n1. Go to **My Bookings** tab\n2. Select the booking\n3. Tap "Cancel Booking"\n\nNote: Cancellations more than 24 hours before the booking are free. Late cancellations may have a small fee.' },
+  { q:['price','cost','rate','charge'], a:'💰 Machine prices on KisanYantra:\n• Tractor: ₹300–₹500/hr\n• Harvester: ₹900–₹1500/acre\n• Rotavator: ₹250–₹400/hr\n• Plough: ₹200–₹350/hr\n• Sprayer: ₹100–₹200/hr\n\nPrices vary by location and season.' },
+  { q:['weather','rain','forecast'], a:'🌤️ Based on current forecast for your area:\n• Today: Partly Cloudy, 32°C\n• Tomorrow: Similar, 31°C\n• Thursday: ⚠️ Rain expected\n\nI recommend booking heavy machinery before Wednesday to avoid rain delays.' },
+  { q:['contact','phone','call'], a:'📞 You can contact any machine owner directly from their listing card. Tap **📞 Call** to call immediately, or **💬 Message** to send a chat. For platform support: 1800-123-4567 (Free)' },
+  { q:['verify','verification','safe'], a:'🛡️ All machine owners on KisanYantra go through:\n✅ Phone number verification\n✅ Government ID check (Aadhaar/Voter ID)\n✅ Admin approval before listing\n\nVerified owners have a ✓ badge on their profile.' },
+  { q:['book','booking'], a:'📅 To book a machine:\n1. Find a machine on the Home screen\n2. Tap **📅 Book**\n3. Choose date, time, and duration\n4. Confirm — the owner will accept or suggest alternate time\n\nYou will get notified once the owner confirms.' },
+  { q:['language','tamil','telugu','hindi'], a:'🌐 KisanYantra supports **4 languages**:\n• English\n• Tamil (தமிழ்)\n• Telugu (తెలుగు)\n• Hindi (हिन्दी)\n\nChange language from your Profile → Language Preference.' },
+];
+
+let chatHistory = [];
+let pendingIntro = '';
+
+function openChatWith(prefilledMsg) {
+  showModal('modal-chatbot');
+  document.getElementById('chatbot-fab').querySelector('.fab-badge').style.display = 'none';
+  if (chatHistory.length === 0) {
+    chatHistory = [];
+    const msgs = document.getElementById('chat-messages');
+    msgs.innerHTML = '';
+    addBotMessage('👋 Hello! I am **KisanAI**, your smart farming assistant.\n\nI can help with:\n• Finding the right machine for your crop\n• Explaining how machines work\n• Booking & cancellation help\n• Weather-based farming advice\n\nAsk me anything! 🌾', [
+      'Which machine for paddy?',
+      'How to book a tractor?',
+      'Best time to harvest?',
+      'What is a rotavator?',
+    ]);
+  }
+  if (prefilledMsg) {
+    setTimeout(() => {
+      document.getElementById('chat-input').value = prefilledMsg;
+      sendChat();
+    }, 400);
+  }
+}
+
+function addBotMessage(text, quickReplies = []) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-bubble bot';
+  const formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  div.innerHTML = `<div class="bot-label">🤖 KisanAI</div>${formatted}`;
+  if (quickReplies.length) {
+    const qr = document.createElement('div');
+    qr.className = 'chat-quick-replies';
+    qr.innerHTML = quickReplies.map(q => `<button class="quick-reply-btn" onclick="handleQuickReply('${q}')">${q}</button>`).join('');
+    div.appendChild(qr);
+  }
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role:'bot', text });
+}
+
+function addUserMessage(text) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-bubble user';
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role:'user', text });
+}
+
+function showTypingIndicator() {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'typing-indicator';
+  div.id = 'typing-indicator';
+  div.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function getBotReply(input) {
+  const lower = input.toLowerCase();
+  for (const entry of CHAT_KB) {
+    if (entry.q.some(kw => lower.includes(kw))) return entry.a;
+  }
+  // Default fallbacks
+  if (lower.includes('thank')) return '🙏 You are welcome! Happy farming. Let me know if you have more questions.';
+  if (lower.includes('?')) return `🤔 That's a great question! I'm still learning. For specific help, please call our support line: **1800-123-4567** (Free, 6 AM–9 PM daily). Would you like help with something else?`;
+  return `I understood you are asking about: *"${input}"*. I can best help with machine types, crop advice, booking help, and pricing. Try asking "Which machine for cotton harvesting?" or "How to cancel a booking?"`;
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addUserMessage(text);
+  showTypingIndicator();
+  setTimeout(() => {
+    removeTypingIndicator();
+    const reply = getBotReply(text);
+    const followups = getFollowUps(text);
+    addBotMessage(reply, followups);
+  }, 900 + Math.random() * 600);
+}
+
+function handleQuickReply(text) {
+  addUserMessage(text);
+  showTypingIndicator();
+  setTimeout(() => {
+    removeTypingIndicator();
+    const reply = getBotReply(text);
+    const followups = getFollowUps(text);
+    addBotMessage(reply, followups);
+  }, 800);
+}
+
+function getFollowUps(input) {
+  const lower = input.toLowerCase();
+  if (lower.includes('paddy') || lower.includes('rice')) return ['Book a Harvester', 'What is rotavator?', 'Price for combine?'];
+  if (lower.includes('tractor')) return ['How to book?', 'Tractor prices', 'Best HP for paddy?'];
+  if (lower.includes('book')) return ['Cancel booking', 'Track my booking', 'Contact owner'];
+  if (lower.includes('price') || lower.includes('cost')) return ['Tractor price', 'Harvester price', 'Best season to book?'];
+  if (lower.includes('weather')) return ['Book before rain', 'Weather advisory', 'Best time to spray?'];
+  return ['Machine types', 'Crop advice', 'Contact support'];
+}
+
+// ── INIT AI ───────────────────────────────
+renderWeatherForecast();
+renderPriceChart();
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+renderMachines();          // show demo machines immediately
+loadMachinesFromFirestore(); // overlay real Firestore machines when ready
+applyTranslations();
+// Set today's date min
+const bookDate = document.getElementById('book-date');
+if (bookDate) bookDate.min = new Date().toISOString().split('T')[0];
+</script>
+
+</body>
+</html>
